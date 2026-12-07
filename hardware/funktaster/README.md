@@ -1,4 +1,4 @@
-> **Aktuell für die neun B0.10-S2-Buzzer: V2-N9.1 / Anleitung D4.** [Firmware, Programmierung und Genauigkeitsangaben](revb-stx883pro/README.md). Vier Pakete: ein erstes und drei Neuner-Wiederholungsrunden. U1/HOLD und Empfänger diamex-5 bleiben unverändert. Ältere Fünfer-Slotbeschreibungen unten gelten für die bisherige Firmware. Hallenprüfung folgt durch den Nutzer.
+> **Aktuell für die neun B0.10-S2-Buzzer: V2-N9.1 / Anleitung D4.** [Firmware, Programmierung und Genauigkeitsangaben](revb-stx883pro/README.md). Vier Pakete: ein erstes und drei Neuner-Wiederholungsrunden. U1/HOLD und Empfänger diamex-5 bleiben unverändert. Ältere Fünfer-Slotbeschreibungen unten gelten für die bisherige Firmware. Betriebsstand 07.12.2026: Die eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet; eine vollständige Hallenabnahme ist damit nicht dokumentiert.
 
 > Integrierte Platine Buzzer Rev B0.10-S2: [aktuelle Anleitung D3 mit Adafruit Friend5893 und Federantenne](revb-stx883pro/README.md). Die folgenden Angaben zum alten Aufbau bleiben dessen Anleitung.
 
@@ -19,7 +19,7 @@ Für den bestehenden V5-Aufbau gibt es eine [ATtiny402-Impulsverlängerung als R
 - [Programmieren mit DIAMEX](diamex/README_DIAMEX_Trainer.md)
 - [Kurzanleitung](diamex/KURZANLEITUNG.txt)
 - [V2, Zeitübernahme und Rückfall](diamex/README_V2.md)
-- [Empfänger und noch ausstehende Hallenprüfung](EMPFÄNGERFREIGABE.md)
+- [Empfänger, bestätigter Buzzer-Stand und weitere Hallenprüfungen](EMPFÄNGERFREIGABE.md)
 
 V5 ist der maßgebliche Bauplan. Ältere Pläne werden nicht zum Aufbau verwendet.
 Die archivierten Originaldateien dienen nur der technischen Nachvollziehbarkeit.
@@ -76,3 +76,5 @@ python hardware/funktaster/check_receiver_compatibility.py
 Der historische Skriptname erzeugt das aktuelle Paket. Der Prüfer kontrolliert
 Inhalt, Firmwareprüfsummen, HEX/BIN und CRC; er greift nicht auf einen Programmer
 oder COM-Port zu. Das ersetzt die [Abnahme am Hallengerät](../../docs/ABNAHME.md) nicht.
+
+Ab Version 2.21.32: [Sperrzeit je Buzzer im Admin-Menü](../../docs/BUZZER-DISZIPLINWECHSEL.md). Keine neue Firmware oder Hardwareänderung vorgesehen.

@@ -1,5 +1,7 @@
 # Anleitungen zur Trainingsanzeige
 
+**Buzzer-Projektstand:** Die eingesetzten Funkbuzzer sind mit aktueller Hardware und Firmware praktisch getestet. [Sperrzeit je Buzzer](BUZZER-DISZIPLINWECHSEL.md), ausschließlich im Admin-Menü; verfügbar ab 2.21.32. Die [Abnahmeliste](ABNAHME.md) hält separat fest, was an der Gesamtanlage noch zu prüfen ist.
+
 Die Dokumentation beschreibt den aktuellen Ausgangspunkt für Installation und
 Abnahme in der Schwimmhalle. Für Dalum wird der vorhandene Pi 5 übernommen.
 Eine Neuinstallation ab null ist als eigener vollständiger Weg beschrieben.

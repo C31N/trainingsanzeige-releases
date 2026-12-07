@@ -86,6 +86,8 @@ eine Vorschau am Bediengerät. [Trainingssignale](TRAININGSSIGNALE.md) und
 
 ## Funktaster
 
+**Ab Version 2.21.32:** Die Sperrzeit ist je Buzzer nur hier unter **Fernbedienungen und Buzzer → jeweiliger Buzzer** einstellbar: 0 bis 30 Sekunden, standardmäßig 0 (aus). Sie sperrt Folgeaktionen im Training, ohne den ersten gültigen Druck zu verzögern. Anzeige, Ablauf und Startton bleiben unverändert. [Projektstand](BUZZER-DISZIPLINWECHSEL.md)
+
 1. **Admin → Funktaster** öffnen und Empfängerstatus prüfen.
 2. **Sender anlernen** wählen und den gewünschten Sender einmal drücken.
 3. Namen und Bahn oder Trainerfunktion wählen; **Zuordnung speichern**.

@@ -43,6 +43,8 @@ Prüfende und verantwortliche Person: __________________________________________
 
 ## Funktaster, Lernen und Spiele
 
+**Bestätigt am 7. Dezember 2026 (Betreiberangabe):** Alle eingesetzten Buzzer haben aktuelle Hardware und Firmware und reagieren im praktischen Test sauber. Dies ersetzt nicht die Prüfung der kompletten Anlage, der Anzeigenreaktion oder der [Admin-Sperrzeit](BUZZER-DISZIPLINWECHSEL.md). Offene Einzelprüfungen in der folgenden Checkliste bleiben offen, sofern nicht gesondert dokumentiert.
+
 - [ ] Jede Bahn- und Trainerzuordnung aus den üblichen Hallenpositionen bei geschlossenem Gehäuse prüfen.
 - [ ] Kurze Drücke, Halten und erneutes Drücken: je Betätigung genau eine passende Aktion.
 - [ ] Zwei und alle verwendeten Buzzer gemeinsam prüfen; verlorene Drücke oder auffällige Verzögerung protokollieren.

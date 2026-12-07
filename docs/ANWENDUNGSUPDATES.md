@@ -1,5 +1,7 @@
 # Trainingssoftware aktualisieren
 
+**Buzzer-Projektstand:** Version 2.21.32 enthält die [einstellbare Sperrzeit je Buzzer](BUZZER-DISZIPLINWECHSEL.md). Der Funkdiagnose-Export aus 2.21.31 bleibt unverändert. Die getesteten Buzzer müssen dafür weder umgebaut noch neu programmiert werden.
+
 ## Für Administratoren
 
 1. Ein geladenes Training zuerst beenden. Nicht während des Badebetriebs aktualisieren.

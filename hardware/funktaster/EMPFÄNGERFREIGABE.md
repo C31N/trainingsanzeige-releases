@@ -1,4 +1,4 @@
-> **Aktuell für die neun B0.10-S2-Buzzer: V2-N9.1 / Anleitung D4.** [Firmware, Programmierung und Genauigkeitsangaben](revb-stx883pro/README.md). Vier Pakete: ein erstes und drei Neuner-Wiederholungsrunden. U1/HOLD und Empfänger diamex-5 bleiben unverändert. Ältere Fünfer-Slotbeschreibungen unten gelten für die bisherige Firmware. Hallenprüfung folgt durch den Nutzer.
+> **Aktuell für die neun B0.10-S2-Buzzer: V2-N9.1 / Anleitung D4.** [Firmware, Programmierung und Genauigkeitsangaben](revb-stx883pro/README.md). Vier Pakete: ein erstes und drei Neuner-Wiederholungsrunden. U1/HOLD und Empfänger diamex-5 bleiben unverändert. Ältere Fünfer-Slotbeschreibungen unten gelten für die bisherige Firmware. Betriebsstand 07.12.2026: Die eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet; eine vollständige Hallenabnahme ist damit nicht dokumentiert.
 
 # Funkempfänger und Abnahme
 
@@ -27,11 +27,7 @@ Anwendung sind softwareseitig geprüft. Doppelte GPIO-Meldungen werden vor der
 Dekodierung gefiltert. Diagnoseabfragen dürfen die Übergabe nicht blockieren.
 Die Decodergrenzen werden dafür nicht aufgeweicht.
 
-Frühere Einzelversuche bestätigten einzelne empfangene Sender; sie ersetzen
-keine vollständige Freigabe am Montageort. Insbesondere kurze Drücke aller
-verwendeten V2-Sender, Überschneidungen und die bestehende EV1527-Fernbedienung
-sind noch gemeinsam am Standort zu prüfen. Auffällige Versorgung oder Kontakte
-müssen hardwareseitig geklärt werden.
+Der Betreiber bestätigt den praktischen Test und die saubere Reaktion der eingesetzten Buzzer. Daraus folgt keine gemessene Funkverlustquote oder vollständige Systemabnahme. Überschneidungen, sehr kurze Drücke, EV1527 und Anzeige-Latenz sind nur nach separat dokumentiertem Test als abgenommen zu behandeln.
 
 STX882 sendet ohne Empfangsbestätigung. Sehr kurze Betätigungen können spätere
 Wiederholungen abschneiden; gleichzeitig sendende Geräte können kollidieren.

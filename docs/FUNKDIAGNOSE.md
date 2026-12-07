@@ -6,6 +6,8 @@ Für alle Bereiche ist eine Admin-Anmeldung erforderlich.
 
 ## Fernbedienungen und Buzzer
 
+**Projektstand vom 7. Dezember 2026:** Die eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet. Die vorhandene HOLD-Sperre und der Funkfilter bleiben unverändert. Die [einstellbare Sperrzeit je Buzzer im Admin-Menü](BUZZER-DISZIPLINWECHSEL.md) ist ab Version 2.21.32 verfügbar. Sie ist kein Diagnosefilter.
+
 1. Unter **Fernbedienungen und Buzzer** einen Namen eingeben, zum Beispiel
    „Trainer“, und **Fernbedienung anlegen** wählen.
 2. Bei jeder zugehörigen Taste diese Fernbedienung auswählen und **Speichern**
