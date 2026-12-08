@@ -1,6 +1,6 @@
 # Projektstand: Buzzer-Sperrzeit
 
-Stand: 7. Dezember 2026
+Stand: 8. Dezember 2026
 
 Status: Verfügbar ab [Trainingsanzeige 2.21.32](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.32). Die Freigabe installiert das Update nicht automatisch in der Halle.
 
@@ -8,11 +8,15 @@ Status: Verfügbar ab [Trainingsanzeige 2.21.32](https://github.com/C31N/trainin
 
 Laut Betreiber gilt: Alle eingesetzten Buzzer haben die aktuelle Hardware und Firmware, sind getestet und reagieren sauber. Diese Bestätigung gilt für die Buzzer; sie ist kein protokollierter Nachweis der Anzeige-Latenz, der Funkverlustquote oder der vollständigen Hallenabnahme. Hardware, Firmware, HOLD-Sperre, Funkentprellung und Anlernung bleiben unverändert.
 
-## Einzige Softwareänderung
+## Sofortiger Einschwimmstart ab 2.21.33
+
+Beim ersten gültigen Druck auf einen Bahnbuzzer startet die Uhr dieser Bahn sofort, ohne Startton. Andere Bahnen, manuelle Starts und spätere Startsignale bleiben unverändert.
+
+## Sperrzeit je Buzzer seit 2.21.32
 
 - Die Sperrzeit ist ausschließlich unter **Admin → Funktaster → Fernbedienungen und Buzzer → jeweiliger Buzzer** einstellbar. Erlaubt sind 0 bis 30 Sekunden, voreingestellt ist 0 (aus). Sie gilt je Buzzer für Folgeaktionen im Trainingsbetrieb.
-- Der erste gültige Druck wird wie bisher verarbeitet. Die Sperrzeit beginnt erst nach einer erfolgreich ausgeführten Aktion. Ein Druck während der Sperre wird verworfen und nicht nachgeholt. Ein fehlgeschlagener Druck löst keine Sperre aus.
-- Keine Änderung am Disziplinwechsel, an der Hallenanzeige, am Startton oder an der Zeitmessung. Keine neue Zwischenmeldung. Andere Buzzer, der manuelle Trainer-Stopp sowie Handzeiten und Anschlagmatten bleiben unbeeinflusst.
+- Der erste gültige Druck wird ohne Wartezeit durch die Sperre verarbeitet. Die Sperrzeit beginnt erst nach einer erfolgreich ausgeführten Aktion. Ein Druck während der Sperre wird verworfen und nicht nachgeholt. Ein fehlgeschlagener Druck löst keine Sperre aus.
+- Keine Änderung am Disziplinwechsel oder an der Wettkampfzeitnahme. Keine neue Zwischenmeldung. Andere Buzzer, der manuelle Trainer-Stopp sowie Handzeiten und Anschlagmatten bleiben unbeeinflusst.
 
 ## Lokaler Nachweis und Hallenabnahme
 

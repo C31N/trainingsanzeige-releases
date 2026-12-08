@@ -1,8 +1,8 @@
 # Trainingsanzeige – Downloads und Anleitungen
 
-**Aktuelles Anwendungspaket: [2.21.32](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.32).** Der installierte Stand in der Halle ist damit nicht bestätigt. Die Installationsanleitungen nennen teilweise einen älteren, festen Ausgangsstand.
+**Aktuelles Anwendungspaket: [2.21.33](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.33).** Der installierte Stand in der Halle ist damit nicht bestätigt. Die Installationsanleitungen nennen teilweise einen älteren, festen Ausgangsstand.
 
-**Buzzer-Stand (7. Dezember 2026):** Alle eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet und reagieren sauber. Als einzige Softwareänderung ist ab Version 2.21.32 eine [je Buzzer einstellbare Sperrzeit im Admin-Menü](docs/BUZZER-DISZIPLINWECHSEL.md) verfügbar. Hallenanzeige, Disziplinwechsel und Startton bleiben unverändert.
+**Buzzer-Stand (7. Dezember 2026):** Alle eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet und reagieren sauber. Seit 2.21.32 gibt es eine [einstellbare Sperrzeit je Buzzer](docs/BUZZER-DISZIPLINWECHSEL.md). Ab 2.21.33 startet das Einschwimmen per Bahnbuzzer sofort und ohne Startton. Andere Bahnen werden nicht mitgestartet.
 
 Neu in **2.21.0**: Manueller Drei-Bahnen-Wettkampf mit lokaler Laufsteuerung, Stoppuhrwerten, Hallenanzeige, Ergebnisfreigabe und CSV. [Bedienung](docs/WETTKAMPF.md)
 
