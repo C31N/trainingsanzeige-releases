@@ -17,6 +17,8 @@ Die Anwendung öffnet anschließend den zugehörigen Bereich.
 | Lernen / Swim & Improve | 654333 | Lerninhalte, Abzeichenfragen und begrenzte Musiksteuerung |
 | Bildschirmspiegelung | 13698642 | Experimentellen Miracast-Modus öffnen |
 
+Für **Wettkampf** unter **Administration → Zugang & PINs** eine eigene PIN setzen und den berechtigten Personen geben. [Wettkampf bedienen](docs/WETTKAMPF.md)
+
 Diese PINs sind öffentlich bekannte **Startwerte für eine neue Standardinstallation**.
 Bereits eingerichtete oder geänderte PINs gelten weiter. Ein Update setzt sie
 nicht zurück. Auch bei älteren Installationen können andere Startwerte gelten.
@@ -30,8 +32,7 @@ Das Installationspaket enthält die freigegebene Vereinsgrafik als PNG mit
 bearbeitbarer SVG-Quelle sowie 14 Trainingssounds mit Originalen und vorbereiteten
 WAV-Dateien. Bei einer leeren Anlage übernimmt der Installer die Standardmedien
 und Bahnzuordnungen. Bereits vorhandene Grafiken und Klangbibliotheken bleiben erhalten.
-Die Einrichtung beginnt mit einem neutralen Installationsprofil; Verein und Halle
-im Einrichtungsassistenten kontrollieren und speichern.
+Die Einrichtung zeigt die Dalumer Vereins- und Hallendaten als Muster. Im Einrichtungsassistenten prüfen, an den eigenen Verein anpassen und speichern.
 
 Die Grafik dient App, Hallenanzeige, Desktop und Bootanzeige. Nach der Kopplung
 werden Grafik und Klangbibliothek mit der eigenen Onlineinstallation abgeglichen.

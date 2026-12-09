@@ -160,7 +160,7 @@ abgehakt.
 Die Veröffentlichung installiert dieses Update nicht auf dem Hallen-Pi.
 Nach der späteren manuellen Installation bleiben diese Standortprüfungen offen:
 
-- [ ] Alle sieben Zugangspillen lokal und online öffnen. Bereits geänderte PINs
+- [ ] Alle acht Zugangspillen lokal und online öffnen. Bereits geänderte PINs
       bleiben gültig; bei Bedarf einmalig bestätigen.
 - [ ] Eine Anzeige verschwindet nach 30 Sekunden, beim Schließen, beim Verlassen
       und beim Abmelden. Bei getrenntem Pi ist keine Online-PIN-Anzeige möglich.

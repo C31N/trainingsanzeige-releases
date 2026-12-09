@@ -122,6 +122,8 @@ Version dazwischen installieren. Der Status steht unter
 | Lernen / Swim & Improve | 654333 |
 | Bildschirmspiegelung | 13698642 |
 
+Für **Wettkampf** unter **Administration → Zugang & PINs** eine eigene PIN setzen und den berechtigten Personen geben. [Wettkampf bedienen](WETTKAMPF.md)
+
 Die Werte gelten nur für neue Standardinstallationen. Updates setzen geänderte
 PINs nicht zurück. Bei Wiederherstellung gelten die gesicherten PINs.
 Die Berechtigungen stehen in der [Standardausstattung](STANDARD-AUSSTATTUNG.md).

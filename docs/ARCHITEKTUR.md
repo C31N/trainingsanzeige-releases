@@ -43,7 +43,7 @@ führt zu Standby. Die physische Bestätigung erfolgt über den HDMI-/CEC-Weg.
 ## Zugänge und Cloud
 
 Argon2-Hashes, getrennte Sitzungen und CSRF schützen schreibende Browserbefehle.
-Die sieben Zugänge haben eigene Berechtigungen; die öffentlichen Erstwerte stehen
+Die acht Zugänge haben eigene Berechtigungen. Die öffentlichen Erstwerte stehen
 in der [Standardausstattung](STANDARD-AUSSTATTUNG.md). Der lokale Gerätedienst
 besitzt eine eigene geschützte Identität. PINs und Gerätesekret sind verschiedene Dinge.
 

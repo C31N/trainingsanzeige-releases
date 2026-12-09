@@ -32,6 +32,8 @@ Die Betreiber bestätigen die Funktion der eingesetzten Buzzer B0.10-S2. Die B0.
 | Lernen / Swim & Improve | 654333 | Lerninhalte, Abzeichenfragen und begrenzte Musiksteuerung |
 | Bildschirmspiegelung | 13698642 | Experimentellen Miracast-Modus öffnen |
 
+Für **Wettkampf** unter **Administration → Zugang & PINs** eine eigene PIN setzen und den berechtigten Personen geben. [Wettkampf bedienen](docs/WETTKAMPF.md)
+
 Diese PINs sind öffentlich bekannte **Startwerte für eine neue Standardinstallation**.
 Bereits eingerichtete oder geänderte PINs gelten weiter. Ein Update setzt sie
 nicht zurück. Auch bei älteren Installationen können andere Startwerte gelten.

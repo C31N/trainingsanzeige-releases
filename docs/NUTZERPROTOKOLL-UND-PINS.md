@@ -5,8 +5,8 @@ Dieser Bereich ist ausschließlich für die Administration zugänglich.
 
 ## Eine PIN anzeigen oder ändern
 
-Die sieben Pillen stehen für **Administration**, **Training**, **Musik**,
-**IPTV**, **Infotafel**, **Lernen** und **Bildschirmspiegelung**. Es sind gemeinsame
+Die acht Pillen stehen für **Administration**, **Training**, **Musik**,
+**IPTV**, **Infotafel**, **Lernen**, **Wettkampf** und **Bildschirmspiegelung**. Es sind gemeinsame
 Zugänge, keine persönlichen Nutzerkonten. Ein Protokolleintrag „Training“ benennt
 daher keine bestimmte Person.
 
