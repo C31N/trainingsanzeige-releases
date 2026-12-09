@@ -1,5 +1,7 @@
 # Anleitungen zur Trainingsanzeige
 
+[Neue Vereinsanlage einrichten](VEREINSSTART.md) · [Logos auswählen](VEREINSLOGOS.md) · [Ersatzgerät einrichten](WIEDERHERSTELLUNG.md)
+
 **Buzzer-Projektstand:** Die eingesetzten Funkbuzzer sind mit aktueller Hardware und Firmware praktisch getestet. [Sperrzeit je Buzzer](BUZZER-DISZIPLINWECHSEL.md), ausschließlich im Admin-Menü; verfügbar ab 2.21.32. Die [Abnahmeliste](ABNAHME.md) hält separat fest, was an der Gesamtanlage noch zu prüfen ist.
 
 Die Dokumentation beschreibt den aktuellen Ausgangspunkt für Installation und
@@ -25,6 +27,7 @@ Eine Neuinstallation ab null ist als eigener vollständiger Weg beschrieben.
 - [Schwimmabzeichen und Quiz](SCHWIMMABZEICHEN.md)
 - [Alle 72 Fragen mit Lösungen und Erklärungen](QUIZFRAGEN.md)
 - [Spiele mit vier Buzzern](SPIELE.md)
+- [Wettkampf, Buzzer und Startbereitschaft](WETTKAMPF.md)
 - [IPTV](IPTV.md)
 - [Infotafel und Einschaltzeiten](GEMEINDEANZEIGE.md)
 - [Bildschirmspiegelung](MIRACAST.md)

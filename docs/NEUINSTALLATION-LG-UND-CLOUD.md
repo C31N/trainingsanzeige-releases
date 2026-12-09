@@ -1,8 +1,8 @@
 # Neuinstallation ab null: Raspberry Pi, Hallendisplay und Online-App
 
-Softwarestand **2.21.0**, Ausgangsstand **2.20.3**. Diese Anleitung beginnt mit
+Softwarestand **2.21.37**, Stand **9. Dezember 2026**. Diese Anleitung beginnt mit
 einem leeren Speichermedium und einem neuen Webhosting. Benötigt werden keine
-privaten Quelltexte und kein Frontend-Build. Alle Daten entstehen neu.
+privaten Quelltexte und kein Frontend-Build. Zugangsdaten und Kopplung entstehen für diesen Verein neu.
 
 Eine **zweite Anlage** folgt denselben Schritten, erhält aber einen anderen
 Hostnamen, eine eigene Domain oder Subdomain und eine getrennte Datenbank.
@@ -51,12 +51,12 @@ Speichermedium schreiben. Das Schreiben löscht dessen Inhalt.
 
 ## 3. Alle Installationsdateien herunterladen
 
-Aus [Release 2.21.0](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.0)
+Aus [Release 2.21.37](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.37)
 die folgenden Dateien gemeinsam in einen neuen Downloadordner legen:
 
 | Datei | Zweck |
 | --- | --- |
-| `trainingsanzeige-installation-2.21.0.zip` | Fertige Pi-Anwendung, Websetup, Werkzeuge und Anleitungen |
+| `trainingsanzeige-installation-2.21.37.zip` | Fertige Pi-Anwendung, Websetup, Werkzeuge und Anleitungen |
 | `installation.json` | Verzeichnis und Prüfsummen von Installations- und Medienpaket |
 | `installation.sig` | Digitale Unterschrift dieses Verzeichnisses |
 | `release-signing.pub` | Öffentlicher Prüfschlüssel |
@@ -84,7 +84,7 @@ Update-Signatur behält ihren bisherigen Umfang. Unter Windows `python` statt
 ## 4. Die Pi-Anwendung installieren
 
 ```bash
-python3 -m zipfile -e trainingsanzeige-installation-2.21.0.zip kit
+python3 -m zipfile -e trainingsanzeige-installation-2.21.37.zip kit
 python3 -B kit/tools/installation.py --key release-signing.pub --unpack vorbereitet
 sudo bash vorbereitet/pi/ops/install-pi.sh --check
 sudo bash vorbereitet/pi/ops/install-pi.sh
@@ -107,8 +107,8 @@ Version dazwischen installieren. Der Status steht unter
 
 1. IP mit `hostname -I` ermitteln. Am Handy im selben Netz `http://PI-IP:8080/setup` öffnen.
 2. Mit Admin-Start-PIN **136542** anmelden und den Einrichtungsassistenten abschließen.
-3. Verein, Logo, Halle, Zeitzone, tatsächliche Beckenlänge und Bahnen eintragen.
-4. Für Dalum gelten **16,6667 m** und **drei Bodenlinien**. Andere Hallen erhalten ihre eigenen Werte.
+3. Vereinsname, Homepage, Halle, Zeitzone, Beckenmaße und Bahnen sind mit den Dalumer Musterdaten vorausgefüllt. Für den eigenen Standort prüfen und speichern. Das Dalumer Vereinswappen ist vorausgewählt. Unter **Administration → Vereinslogo** lässt sich ein eigenes Bild oder eine Variante aus der [Logosammlung](VEREINSLOGOS.md) hochladen.
+4. Dalum hat **16,6667 m**, **drei Bodenlinien** und sechs Trainingsbahnen. Auch die Dalumer Trainingsgruppen, Wochenzeiten, Vorlagen und Hallenöffnungszeiten sind bearbeitbar. Automatische Anzeige erst nach Prüfung der Zeiten einschalten.
 5. Cloud zunächst ausgeschaltet lassen, bis die neue Kopplung vorbereitet ist.
 6. Unter **Admin → Zugang & PINs** eigene PINs setzen und privat aufbewahren.
 
@@ -222,7 +222,7 @@ Infotafelinhalte und Sender anschließend einrichten; sie gehören in die privat
 
 ## 9. Display und Funktaster prüfen
 
-Am LG 65UH5Q-E den tatsächlich verwendeten HDMI-Eingang wählen. Energiespar- und
+Am Hallendisplay den angeschlossenen HDMI-Eingang wählen. In Dalum ist ein LG 65UH5Q-E im Einsatz. Energiespar- und
 Abschaltautomatik bewusst einstellen. Bei Bedarf CEC/SIMPLINK aktivieren und
 mit dem eigenen Kabel prüfen. Bildformat ohne abgeschnittene Ränder wählen;
 Helligkeit und Lautstärke für die Halle einstellen. Keine funktionierende

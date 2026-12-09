@@ -1,74 +1,24 @@
-# Trainingsanzeige – Downloads und Anleitungen
+# Trainingsanzeige für Schwimmvereine
 
-**Aktuelles Anwendungspaket: [2.21.33](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.33).** Der installierte Stand in der Halle ist damit nicht bestätigt. Die Installationsanleitungen nennen teilweise einen älteren, festen Ausgangsstand.
+Die Trainingsanzeige zeigt den Trainingsplan am Beckenrand. Die Bahnbuzzer melden Anschläge und steuern Übungen. Eine Lehrperson bedient Training, Lernen, Spiele und Wettkampf am Handy. Der Raspberry Pi hält den Zeitstand in der Halle. Jeder Verein kann die zugehörige Online-App auf seinem eigenen Webhosting betreiben. Bei der Ersteinrichtung stehen Vereinsdaten, Logos, Hallenmaße, Gruppen, Zeiten und Trainingsvorlagen aus Dalum als bearbeitbares Muster bereit.
 
-**Buzzer-Stand (7. Dezember 2026):** Alle eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet und reagieren sauber. Seit 2.21.32 gibt es eine [einstellbare Sperrzeit je Buzzer](docs/BUZZER-DISZIPLINWECHSEL.md). Ab 2.21.33 startet das Einschwimmen per Bahnbuzzer sofort und ohne Startton. Andere Bahnen werden nicht mitgestartet.
+| Was möchtest du tun? | Einstieg |
+| --- | --- |
+| Neue Vereinsanlage einrichten | [Ausstattung, Installation und Übergabe](docs/VEREINSSTART.md) |
+| Vorhandene Anlage bedienen und aktualisieren | [Trainerhandbuch](docs/TRAINER-HANDBUCH.md) · [Signiertes Update](docs/ANWENDUNGSUPDATES.md) |
+| Anlage nach Ausfall wiederherstellen | [Pi, Webhosting oder beide Komponenten ersetzen](docs/WIEDERHERSTELLUNG.md) |
 
-Neu in **2.21.0**: Manueller Drei-Bahnen-Wettkampf mit lokaler Laufsteuerung, Stoppuhrwerten, Hallenanzeige, Ergebnisfreigabe und CSV. [Bedienung](docs/WETTKAMPF.md)
+## Downloads
 
-Neu in **2.20.43**: Nummerierte Trainingsblöcke, direktes Einfügen per Pluszeichen und eine manuell blätterbare Übersicht des gesamten Trainings auf Handy und Hallenanzeige.
+- [Installationspaket 2.21.37, Prüfschlüssel, Medien und Signaturen](https://github.com/C31N/trainingsanzeige-releases/releases/tag/trainingsanzeige-v2.21.37). Die [Anleitung ab leerem Speichermedium](docs/NEUINSTALLATION-LG-UND-CLOUD.md) nennt die benötigten Dateien und Prüfbefehle.
+- [Buzzer B0.11 zur Musterfertigung](https://github.com/C31N/trainingsanzeige-releases/tree/main/hardware/funktaster/revb-stx883pro/B0.11) · [Bestandshardware, Programmierung und Zuordnung](hardware/funktaster/README.md).
+- [Vereinslogos und Wappen](docs/VEREINSLOGOS.md) · [alle Bedienungsanleitungen](DOKUMENTATION.md).
 
-Korrektur in **2.20.42**: Ungeeignete Impulsaufnahmen zählen als verworfen; nur tatsächliche Decoderfehler erscheinen als Analysefehler.
+## Projektstand in Dalum
 
-Neu in **2.20.41**: Unter Administration → Funktaster lassen sich weitere Sender und Sensoren passiv suchen. Die optionale Suche bleibt zunächst ausgeschaltet und ist ausschließlich im Ruhezustand möglich. Details und Empfangsgrenzen: [Funkdiagnose](FUNKDIAGNOSE.md).
+Die Anlage ist in der Schwimmhalle installiert. Die Trainereinweisung fand am 7. Dezember 2026 statt. Der Verwendungsnachweis zur Mikroförderung wurde nach Auskunft des Vereins am 8. Dezember 2026 bei der LAGFA eingereicht. Weitere Vereine haben Interesse bekundet. Die erste Installation außerhalb Dalums steht noch aus.
 
-Korrektur in **2.20.40**: Inaktive Bilder bleiben in der normalen Liste. Nur bewusstes Archivieren oder der Ablauf des Enddatums verschiebt sie ins Archiv.
-
-Seit **2.20.39**: Informationen und Werbung erhalten ein Bildarchiv mit
-Originaldownload, erneuter Aktivierung und bestätigten Aktivierungszeiträumen.
-Optionale Start- und Enddaten mit Uhrzeiten begrenzen die Anzeige automatisch.
-Nur die Administration darf Archivbilder endgültig löschen.
-[Bedienung und Zeitplanung](https://github.com/C31N/trainingsanzeige-releases/blob/main/docs/GEMEINDEANZEIGE.md).
-
-Seit 2.20.38: Vor und zurück funktioniert auch nach **Video zeigen** direkt
-innerhalb der gewählten Eulen-Phase oder des geöffneten Checks. Die Fernbedienung
-verwendet dieselbe Reihenfolge wie die Handybedienung.
-Auch die Eulen-Videos laufen standardmäßig in Schleife.
-Das ausgewählte Video wiederholt sich bis zum manuellen Wechsel oder Beenden;
-unter **Weitere Optionen → Wiederholen** lässt sich dies ausschalten.
-
-**Die Eule & das Schwimmen** ergänzt den Lernbereich um
-18 Originalvideos, Kinderaufträge, Originalbilder, Druckvorlagen und sieben
-vorbereitete Lernfolgen. Die fünf Phasen, der Basis-Check, die Blaue Bahn und
-der Detailblick sind getrennt aufklappbar. [Anleitung](docs/DIE-EULE.md).
-
-Die neue signierte Lernbibliothek **swim-eule-20261112-1** enthält alle bisherigen
-Materialien sowie die Eulen-Inhalte: **409 Einträge und 251 Dateien**. Nach dem
-Anwendungsupdate muss auch die Lernbibliothek aktualisiert werden.
-Die Installation erfolgt über die Administration. Bereits geladene Medien
-bleiben beim Anwendungsupdate erhalten.
-
-Betrieb: [LAN-Internet und automatisches Notfall-WLAN](docs/LAN-UND-NOTFALL-WLAN.md),
-einschließlich weiterhin verfügbarer Bildschirmspiegelung.
-
-Im lokalen Wartungsfenster zeigt der Bereich **Notfall-WLAN** nach bestätigter
-Admin-PIN den gespeicherten Hotspot-Namen, die Notfall-Adresse und das individuelle
-Kennwort. Über die Online-Adresse ist dieser lokale Zugang nicht verfügbar.
-
-Im PIN-geschützten Bereich **Notfall-WLAN** aktiviert **Hotspot jetzt aktivieren**
-den Hotspot unmittelbar. Im LAN-Betrieb ist das bei bestätigtem Internet gesperrt.
-Dabei wird die WLAN-Verbindung zum Hallennetz getrennt;
-den Hinweis vorher bestätigen. Gespeicherte Zugänge und Kennwort bleiben erhalten.
-Nach der Aktivierung mit dem Handy dem angezeigten Hotspot beitreten und die
-Notfall-Adresse öffnen. Am Handy über **Admin → Netzwerk & Systemdienste → WLANs suchen** wieder
-mit dem Hallen-WLAN verbinden.
-
-Die Uhr-Umschaltung bei lokaler Trainer-Anmeldung funktioniert auch in einem
-neu geöffneten Anzeigetab und nach erneuter Anmeldung in einem anderen Tab.
-Der CSRF-Schutz bleibt dabei erhalten.
-
-## Welche Anleitung brauche ich?
-
-- [Funkdiagnose, Sendetests und Fernbedienungen](docs/FUNKDIAGNOSE.md)
-
-- [Vorhandenen Raspberry Pi in der Halle installieren](docs/INSTALLATION.md)
-- [Vollständige Neuinstallation ab null](docs/NEUINSTALLATION-LG-UND-CLOUD.md)
-- [Zweite Anlage mit eigener Identität](docs/NEUINSTALLATION-LG-UND-CLOUD.md)
-- [Ersatz nach Ausfall und private Sicherung](docs/WIEDERHERSTELLUNG.md)
-- [Training planen und bedienen](docs/TRAINER-HANDBUCH.md)
-- [Administration und Sicherungen](docs/ADMIN-HANDBUCH.md)
-- [Abnahme am Hallengerät](docs/ABNAHME.md)
-- [Alle Anleitungen](DOKUMENTATION.md)
+Die Betreiber bestätigen die Funktion der eingesetzten Buzzer B0.10-S2. Die B0.11 verlegt Durchkontaktierungen aus SMD-Lötflächen, an denen bei der ersten Fertigung Nacharbeit nötig war. Für diese neue Revision steht der Funktionstest an einem gefertigten Muster aus.
 
 ## Öffentliche Start-PINs
 
@@ -88,31 +38,3 @@ nicht zurück. Auch bei älteren Installationen können andere Startwerte gelten
 Jeder Zugang braucht eine andere PIN. Vor der Internetfreigabe unter
 **Admin → Zugang & PINs** eigene PINs festlegen und vertraulich aufbewahren.
 Die getrennten Zugänge für Medien und Lernen vergeben keine Trainer- oder Adminrechte.
-
-## Downloads
-
-Unter [Releases](https://github.com/C31N/trainingsanzeige-releases/releases) liegen
-je Version die vier zusammengehörenden Dateien `trainingsanzeige.tar.gz`,
-`trainingsanzeige-web.json`, `trainingsanzeige.json` und `trainingsanzeige.sig`.
-Für eine Neuinstallation das vollständige `trainingsanzeige-installation-2.21.0.zip`
-mit `installation.json`, `installation.sig`, `release-signing.pub` und dem separaten
-`trainingsanzeige-media-swim-eule-20261112-1.zip` verwenden. Die zusätzliche Signatur schützt
-auch die Einrichtungsskripte. Das Websetup ist bereits darin enthalten.
-Die [Neuinstallation](docs/NEUINSTALLATION-LG-UND-CLOUD.md) erklärt die Prüfung und alle Schritte.
-„Source code“ ersetzt kein Installationspaket.
-
-Bestehende Anlagen werden unter **Admin → Sicherung & Updates → Trainingssystem**
-aktualisiert. Das signierte Update führt Pi und gekoppelte Online-App gemeinsam
-weiter und erhält Daten, PINs und Kopplung. Eine Neuinstallation ist dafür nicht nötig.
-Die Lernvideobibliothek ist ein eigener Download im Adminbereich.
-
-- [Standardausstattung](STANDARD-AUSSTATTUNG.md)
-- [Updates im Detail](docs/ANWENDUNGSUPDATES.md)
-- [Funktaster, aktueller V5-Bauplan und Windows-Programmierpaket](hardware/funktaster/README.md)
-
-Geräteschlüssel, WLAN-Kennwörter, Datenbanken, private Medien, PIN-Hashes und
-private Signierschlüssel sind keine öffentlichen Downloadinhalte.
-
-## Zusatzplatine für kurze Buzzerdrücke
-
-Die [ATtiny402-Impulsverlängerung Rev A](hardware/funktaster/impulsverlaengerung/README.md) ist als separates Hardware-Prototyppaket verfügbar. Es enthält KiCad-Projekt, Gerber/Bohrdaten, Stückliste, Firmware und drei PDF-Anleitungen. Elektrische Messung, Akkutest und Funkabnahme am echten Buzzer stehen noch aus. Für die Zusatzplatine ist kein Pi-Anwendungsupdate nötig.

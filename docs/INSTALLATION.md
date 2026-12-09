@@ -1,5 +1,7 @@
 # Vorhandenen Raspberry Pi in der Schwimmhalle installieren
 
+Für einen neuen Verein mit eigener Gerätekennung und eigener Datenbank mit der [Vereinsinstallation](https://github.com/C31N/trainingsanzeige-releases/blob/main/docs/VEREINSSTART.md) beginnen.
+
 Diese Anleitung übernimmt den vorbereiteten **Raspberry Pi 5** am endgültigen
 Hallenbildschirm. Bestehende Trainings, PINs, Medien, Netzwerkeinstellungen und
 Cloud-Kopplung bleiben erhalten. Für einen leeren Datenträger gilt stattdessen die

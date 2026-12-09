@@ -1,8 +1,6 @@
-> **Aktuell für die neun B0.10-S2-Buzzer: V2-N9.1 / Anleitung D4.** [Firmware, Programmierung und Genauigkeitsangaben](revb-stx883pro/README.md). Vier Pakete: ein erstes und drei Neuner-Wiederholungsrunden. U1/HOLD und Empfänger diamex-5 bleiben unverändert. Ältere Fünfer-Slotbeschreibungen unten gelten für die bisherige Firmware. Betriebsstand 07.12.2026: Die eingesetzten Buzzer sind laut Betreiber mit aktueller Hardware und Firmware getestet; eine vollständige Hallenabnahme ist damit nicht dokumentiert.
+# Funktaster bauen, programmieren und zuordnen
 
-> Integrierte Platine Buzzer Rev B0.10-S2: [aktuelle Anleitung D3 mit Adafruit Friend5893 und Federantenne](revb-stx883pro/README.md). Die folgenden Angaben zum alten Aufbau bleiben dessen Anleitung.
-
-# Funktaster: bauen, programmieren und zuordnen
+Für ein neues Muster stehen die [Fertigungsunterlagen B0.11](https://github.com/C31N/trainingsanzeige-releases/tree/main/hardware/funktaster/revb-stx883pro/B0.11) bereit. In Dalum sind die B0.10-S2 mit Firmware V2-N9.1 im Einsatz. Die [Bestandsunterlagen](https://github.com/C31N/trainingsanzeige-releases/tree/main/hardware/funktaster/revb-stx883pro/dokumentation-b10-d2) beschreiben Programmierung und Wartung der neun Geräte. Die folgenden Unterlagen erklären die V5-Lochrastervariante und die Trainerfernbedienung.
 
 Das vollständige [DIAMEX-Downloadpaket](DIAMEX_Funktaster.zip) enthält den
 **Lochrasterplan V5**, Firmware **V2 für IDs 1–255**, den **V1-Rückfall für IDs 1–5**
@@ -11,7 +9,7 @@ dem aktuellen Hallenbetrieb. Firmware und Schaltplan sind unverändert.
 
 ## Zusatzplatine für kurze Tastendrücke
 
-Für den bestehenden V5-Aufbau gibt es eine [ATtiny402-Impulsverlängerung als Rev-A-Prototyp](impulsverlaengerung/README.md) mit bestellbaren Fertigungsdaten, Firmware und Anschlussanleitung. Die elektrische Prüfung und Funkabnahme am echten Buzzer stehen noch aus. Während ihrer vollständigen Sendefolge bleiben weitere Drücke gesperrt. Der vorhandene ATtiny13A und seine Funkzuordnung bleiben erhalten.
+Für den bestehenden V5-Aufbau gibt es eine [ATtiny402-Impulsverlängerung als Rev-A-Prototyp](https://github.com/C31N/trainingsanzeige-releases/tree/main/hardware/funktaster/impulsverlaengerung) mit bestellbaren Fertigungsdaten, Firmware und Anschlussanleitung. Die elektrische Prüfung und Funkabnahme am echten Buzzer stehen noch aus. Während ihrer vollständigen Sendefolge bleiben weitere Drücke gesperrt. Der vorhandene ATtiny13A und seine Funkzuordnung bleiben erhalten.
 
 ## Welche Anleitung brauche ich?
 

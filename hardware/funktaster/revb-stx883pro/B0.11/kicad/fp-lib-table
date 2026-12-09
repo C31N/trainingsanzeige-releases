@@ -1,0 +1,1 @@
+(fp_lib_table (lib (name "WFD-RevB")(type "KiCad")(uri "${KIPRJMOD}/WFD-RevB.pretty")(options "")(descr "WFD Rev B prototype custom footprints")))

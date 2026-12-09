@@ -1,0 +1,4 @@
+(footprint "HEADER_2x03" (version 20240108) (generator "pcbnew") (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -9 0) (layer "F.Fab") (effects (font (size 0.8 0.8)(thickness 0.1))))
+      (property "Value" "HEADER_2x03" (at 0 9 0) (layer "F.Fab") (effects (font (size 0.8 0.8)(thickness 0.1))))
+      (attr through_hole) (pad "1" thru_hole circle (at 0 0) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask")) (pad "2" thru_hole circle (at 2.54 0) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask")) (pad "3" thru_hole circle (at 0 2.54) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask")) (pad "4" thru_hole circle (at 2.54 2.54) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask")) (pad "5" thru_hole circle (at 0 5.08) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask")) (pad "6" thru_hole circle (at 2.54 5.08) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask")))

@@ -1,5 +1,7 @@
 # Standardausstattung und öffentliche Start-PINs
 
+Für einen neuen Verein mit eigener Gerätekennung und eigener Datenbank mit der [Vereinsinstallation](https://github.com/C31N/trainingsanzeige-releases/blob/main/docs/VEREINSSTART.md) beginnen.
+
 ## Welcher PIN öffnet welchen Bereich?
 
 Am gemeinsamen Anmeldeschirm wird die PIN in dasselbe Eingabefeld eingetragen.

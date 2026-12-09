@@ -1,5 +1,9 @@
 # Anleitungen zur Trainingsanzeige
 
+[Neue Vereinsanlage einrichten](docs/VEREINSSTART.md) · [Logos auswählen](docs/VEREINSLOGOS.md) · [Ersatzgerät einrichten](docs/WIEDERHERSTELLUNG.md)
+
+**Buzzer-Projektstand:** Die eingesetzten Funkbuzzer sind mit aktueller Hardware und Firmware praktisch getestet. [Sperrzeit je Buzzer](docs/BUZZER-DISZIPLINWECHSEL.md), ausschließlich im Admin-Menü; verfügbar ab 2.21.32. Die [Abnahmeliste](docs/ABNAHME.md) hält separat fest, was an der Gesamtanlage noch zu prüfen ist.
+
 Die Dokumentation beschreibt den aktuellen Ausgangspunkt für Installation und
 Abnahme in der Schwimmhalle. Für Dalum wird der vorhandene Pi 5 übernommen.
 Eine Neuinstallation ab null ist als eigener vollständiger Weg beschrieben.
@@ -23,6 +27,7 @@ Eine Neuinstallation ab null ist als eigener vollständiger Weg beschrieben.
 - [Schwimmabzeichen und Quiz](docs/SCHWIMMABZEICHEN.md)
 - [Alle 72 Fragen mit Lösungen und Erklärungen](docs/QUIZFRAGEN.md)
 - [Spiele mit vier Buzzern](docs/SPIELE.md)
+- [Wettkampf, Buzzer und Startbereitschaft](docs/WETTKAMPF.md)
 - [IPTV](docs/IPTV.md)
 - [Infotafel und Einschaltzeiten](docs/GEMEINDEANZEIGE.md)
 - [Bildschirmspiegelung](docs/MIRACAST.md)

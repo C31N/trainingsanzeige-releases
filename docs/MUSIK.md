@@ -6,6 +6,26 @@ Am Anmeldeschirm den eingerichteten Musik-PIN eingeben. Öffentlicher Startwert:
 **654321**. Der Zugang öffnet die Musik- und Displaysteuerung, keine Trainingspläne
 oder Administration. Unter [Start-PINs](STANDARD-AUSSTATTUNG.md) stehen alle Zugänge.
 
+## Spotify Connect im Training
+
+In der Traineransicht ein Training laden und unter **Ton während des Trainings**
+**Spotify Connect starten** wählen. Dann auf dem Handy im Hallen-WLAN in Spotify
+unter **Verfügbare Geräte** die Trainingsanzeige auswählen. Der Musik-PIN wird
+dafür nicht benötigt. Spotify Connect muss in den Audioeinstellungen aktiviert
+sein. Bis zum Beenden, einem Quellenwechsel oder dem Trainingsende gibt es kein
+festes Verbindungsfenster. Läuft oder pausiert Spotify bereits, kann es wie andere
+Musikquellen nach dem Training weiterlaufen. Die Lautstärke der Trainingssignale
+bleibt von der Musik getrennt.
+
+## Spotify Connect im Lern- und Musikbereich
+
+Im **Lernbereich → Musik** Spotify Connect starten oder beenden. Videoton und
+Musik bleiben getrennt regelbar. Im **Musikbereich → Spotify Connect** gibt es
+zusätzlich **Spotify Connect neu starten**. Das startet nur den Spotify-Empfänger
+neu, nicht den Raspberry Pi oder die Anzeige. Eine laufende Spotify-Verbindung
+kann dabei kurz abbrechen; danach die Trainingsanzeige bei Bedarf erneut in Spotify
+unter **Verfügbare Geräte** auswählen.
+
 ## Bluetooth verwenden
 
 1. Musiksteuerung öffnen und **Neues Gerät koppeln** wählen.

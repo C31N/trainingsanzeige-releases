@@ -1,0 +1,1 @@
+(sym_lib_table (lib (name "WFD-RevB")(type "KiCad")(uri "${KIPRJMOD}/WFD-RevB.kicad_sym")(options "")(descr "Self-contained WFD Rev B schematic symbols")))

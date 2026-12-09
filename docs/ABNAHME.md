@@ -1,5 +1,7 @@
 # Abnahme der Trainingsanzeige in der Schwimmhalle
 
+**Dalum, 9. Dezember 2026.** Anlage installiert, eingesetzte Buzzer B0.10-S2 vom Betreiber funktional bestätigt, Trainereinweisung am 7. Dezember durchgeführt. Einzelmessungen und Abnahmen anderer Vereine separat dokumentieren. [Druckbare Übergabeliste für neue Vereine](VEREINSSTART.md)
+
 **Status: am endgültigen Hallengerät noch durchzuführen.** Softwaretests bestätigen
 keine Montage, Funkreichweite, hörbare Ausgabe oder HDMI-CEC-Funktion am Standort.
 Alle Felder erst nach der tatsächlichen Prüfung ausfüllen.

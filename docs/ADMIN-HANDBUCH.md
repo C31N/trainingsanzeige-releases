@@ -86,8 +86,6 @@ eine Vorschau am Bediengerät. [Trainingssignale](TRAININGSSIGNALE.md) und
 
 ## Funktaster
 
-**Ab Version 2.21.32:** Die Sperrzeit ist je Buzzer nur hier unter **Fernbedienungen und Buzzer → jeweiliger Buzzer** einstellbar: 0 bis 30 Sekunden, standardmäßig 0 (aus). Sie sperrt Folgeaktionen im Training, ohne den ersten gültigen Druck zu verzögern. Anzeige, Ablauf und Startton bleiben unverändert. [Projektstand](BUZZER-DISZIPLINWECHSEL.md)
-
 1. **Admin → Funktaster** öffnen und Empfängerstatus prüfen.
 2. **Sender anlernen** wählen und den gewünschten Sender einmal drücken.
 3. Namen und Bahn oder Trainerfunktion wählen; **Zuordnung speichern**.
@@ -225,3 +223,12 @@ auf 2.21.0 aktualisieren. Danach muss die Technik das separate Medienpaket
 die Lernbibliothek laden und die vollständige Offline-Verfügbarkeit von
 409 Inhalten kontrollieren. Eine ältere Bibliothek bleibt verwendbar, enthält
 aber keine Eulen-Inhalte. [Vollständige Anleitung](DIE-EULE.md).
+
+
+## Wettkampf: Fehlstart und Wiederholung
+
+Nach der Startfreigabe startet Play auf der Trainer-Fernbedienung den Lauf. Ein erneuter Tastendruck während des laufenden Wettkampfs bricht ihn mit dem Grund „Fehlstart“ ab. Funkwiederholungen innerhalb desselben Tastendrucks werden gefiltert. Die Hallenanzeige zeigt den Fehlstart deutlich an und stoppt die Anzeigezeit. Alternativ steht in der Wettkampfbedienung „Fehlstart – Lauf abbrechen“ zur Verfügung.
+
+Mit „Diesen Lauf erneut vorbereiten“ wird die Versuchsnummer erhöht. Anschließend erneut startbereit melden und starten. Weitere Play-Tastendrücke während des abgebrochenen Versuchs starten den Lauf nicht automatisch neu.
+
+Die [Sperrzeit je Buzzer](BUZZER-DISZIPLINWECHSEL.md) lässt sich unter **Administration → Funktaster → Fernbedienungen und Buzzer** am jeweiligen Buzzer einstellen.

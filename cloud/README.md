@@ -1,5 +1,7 @@
 # Online-App und Cloudbetrieb
 
+Für einen neuen Verein mit eigener Gerätekennung und eigener Datenbank mit der [Vereinsinstallation](https://github.com/C31N/trainingsanzeige-releases/blob/main/docs/VEREINSSTART.md) beginnen.
+
 Das PHP-/MariaDB-Gateway gehört zu genau einer lokalen Trainingsanzeige. Der Pi
 bleibt Zeitquelle und führt Gerätebefehle aus. Die Online-App ermöglicht
 Vorbereitung und Fernbedienung unter der vorhandenen HTTPS-Adresse.
