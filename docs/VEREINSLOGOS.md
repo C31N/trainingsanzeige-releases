@@ -7,7 +7,7 @@ Das Wasserfreunde-Wappen ist im Dalumer Vereinsmuster vorausgewählt. Ein neuer 
 | Dalumer Vereinswappen | [PNG](vereinslogos/Vereinswappen.png) · [SVG](vereinslogos/Vereinswappen.svg) · [transparente Variante](vereinslogos/Vereinswappen-transparent.png) |
 | Weitere Wappenfassungen | [Vektorfassung als PNG](vereinslogos/Wappen-Vektor.png) · [Fassung der 3D-Vorlage als PNG](vereinslogos/Wappen-3D.png) |
 | Delfin mit Vereinsnamen | [Delfin](vereinslogos/Delfin.png) |
-| Schwimmmotiv im Querformat | [Vereinsmotiv](vereinslogos/Vereinsmotiv.png) |
+| Schwimmmotiv | [Als Vereinslogo mit transparentem Rand](vereinslogos/Vereinsmotiv-Logo.png) · [Original im Querformat für die Infotafel](vereinslogos/Vereinsmotiv.png) |
 | Gemeinde Geeste | [Gemeindewappen](vereinslogos/Gemeindewappen-Geeste.png) |
 | Vereinsunabhängiges Motiv | [Neutrales Wellenlogo](vereinslogos/Neutral.png) |
 
