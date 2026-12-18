@@ -1,6 +1,6 @@
 import ast, pathlib, re, subprocess, unittest,yaml
 p=pathlib.Path(__file__).parent
-doc=yaml.load((p/'verify-release-plan.yml.template').read_text(),Loader=yaml.BaseLoader)
+doc=yaml.load((p.parent/'.github/workflows/verify-release-plan.yml').read_text(),Loader=yaml.BaseLoader)
 py=(p/'verify-release-plan.py').read_text()
 class Tests(unittest.TestCase):
  def test_events(self):
