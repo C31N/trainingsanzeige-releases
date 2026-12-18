@@ -1,11 +1,5 @@
 from __future__ import annotations
 import hashlib
-if not hasattr(hashlib,'file_digest'):
- def file_digest(f,algorithm):
-  h=hashlib.new(algorithm)
-  for b in iter(lambda:f.read(65536),b''):h.update(b)
-  return h
- hashlib.file_digest=file_digest
 
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -331,3 +325,18 @@ def test_public_protocol_no_draft_or_admin_permission(tmp_path,case):
     else:
         with pytest.raises(promotion.Blocked):promotion.perform_public(gh,args,work,NOW)
     assert not gh.actions
+
+
+def test_github_rfc3339_z_and_explicit_offset():
+    assert promotion.instant("2026-12-18T12:14:00Z")==promotion.instant("2026-12-18T12:14:00+00:00")
+    with pytest.raises(promotion.Blocked):promotion.instant("2026-12-18T12:14:00")
+    with pytest.raises(promotion.Blocked):promotion.instant(None)
+
+def test_streaming_hash_supports_python_without_file_digest(tmp_path,monkeypatch):
+    ssl=get_openssl()
+    private,key=make_key(ssl,tmp_path,'release')
+    beta,assets=signed_release(ssl,private,tmp_path,2,'trainingsanzeige-v2.5.14',beta=True)
+    gh=FakeGh([beta],assets)
+    monkeypatch.delattr(hashlib,"file_digest",raising=False)
+    work=tmp_path/'work';work.mkdir()
+    assert promotion.verify_release(gh,beta,work,ssl,key)==promotion.asset_snapshot(beta)

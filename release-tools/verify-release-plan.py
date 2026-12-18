@@ -44,7 +44,13 @@ def release_order(tag):
 
 def instant(value):
     try:
-        dt = datetime.fromisoformat(value)
+        if not isinstance(value, str):
+            raise TypeError("timestamp must be text")
+        # GitHub RFC3339 timestamps use literal Z. Python 3.10's parser
+        # only accepts an explicit UTC offset; accept both without
+        # granting timezone-less dates.
+        normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+        dt = datetime.fromisoformat(normalized)
         if dt.tzinfo is None:
             raise ValueError
         return dt.astimezone(timezone.utc)
@@ -327,7 +333,11 @@ def verify_release(gh, row, workspace, openssl, release_key):
         if dest.stat().st_size != size:
             raise Blocked("Heruntergeladene Paketgröße weicht von GitHub ab.")
         with dest.open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+            # Streaming works on Python 3.10 as well as newer runners.
+            hasher = hashlib.sha256()
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                hasher.update(chunk)
+            if hasher.hexdigest() != digest:
                 raise Blocked("Heruntergeladene Paketprüfsumme weicht von GitHub ab.")
     verify_signature(openssl, release_key, workspace / MANIFEST, workspace / SIGNATURE)
     signed = manifest_artifacts(read_limited(workspace / MANIFEST, ASSET_LIMITS[MANIFEST]), row["tag_name"])
