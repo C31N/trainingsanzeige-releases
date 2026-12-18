@@ -210,7 +210,8 @@ def choose_plan(rows, candidate_tag):
         raise Blocked("Kandidat muss als vorhandener GitHub-Entwurf bereitliegen.")
     stable = max((r for r in releases.values() if not r["draft"] and not r["prerelease"]),
                  default=None, key=lambda r: release_order(r["tag_name"]))
-    betas = [r for r in releases.values() if not r["draft"] and r["prerelease"]]
+    betas = [r for r in releases.values() if not r["draft"] and r["prerelease"]
+             and (stable is None or release_order(r["tag_name"]) > release_order(stable["tag_name"]))]
     if len(betas) > 1:
         raise Blocked("Mehrere veröffentlichte Betas; zuerst eindeutigen Pilotstand herstellen.")
     beta = betas[0] if betas else None
@@ -222,6 +223,54 @@ def choose_plan(rows, candidate_tag):
     if beta and beta.get("immutable") is not True:
         raise Blocked("Die veröffentlichte Beta ist nicht unveränderlich.")
     return Plan(candidate, beta, stable)
+
+
+def choose_public_pilot(rows, beta_tag):
+    """Only public published objects: old versions below Stable are history."""
+    parse_tag(beta_tag)
+    releases = release_list(rows)
+    stable = max((r for r in releases.values() if not r["draft"] and not r["prerelease"]),
+                 default=None, key=lambda r: release_order(r["tag_name"]))
+    betas = [r for r in releases.values() if not r["draft"] and r["prerelease"]
+             and (stable is None or release_order(r["tag_name"]) > release_order(stable["tag_name"]))]
+    if len(betas) != 1 or betas[0]["tag_name"] != beta_tag:
+        raise Blocked("Kein eindeutig aktueller veröffentlichter Beta-Tag.")
+    beta=betas[0]
+    if beta.get("immutable") is not True:
+        raise Blocked("Die aktuelle Beta ist noch veränderbar; keine Freigabe.")
+    return beta, stable
+
+def public_snapshot(gh, tag):
+    beta, stable = choose_public_pilot(gh.releases(), tag)
+    if snapshot(gh.release(beta["id"])) != snapshot(beta):
+        raise Blocked("Beta änderte sich während der Prüfung.")
+    return beta, stable
+
+def perform_public(gh,args,working,now):
+    # The least-privilege GitHub Actions token cannot list private drafts or
+    # read repository administration settings. Check the immutable RELEASE
+    # itself. A separate local admin preflight checks the next draft and setting.
+    beta,stable=public_snapshot(gh,args.candidate)
+    initial_holds=read_limited(args.holds,65536)
+    no_objections(json_object(initial_holds),[beta["tag_name"]])
+    if not all((args.pilot_id,args.pilot_key,args.evidence,args.evidence_signature)):
+        raise Blocked("Signierter Pilotnachweis fehlt.")
+    artifacts=verify_release(gh,beta,working,args.openssl,args.release_key)
+    proof,signature=working/"pilot.json",working/"pilot.sig"
+    proof.write_bytes(read_limited(args.evidence,65536))
+    signature.write_bytes(read_limited(args.evidence_signature,64))
+    verify_signature(args.openssl,args.pilot_key,proof,signature)
+    validate_evidence(json_object(proof.read_bytes()),repo=args.repo,pilot=args.pilot_id,beta=beta,assets=artifacts,now=now)
+    after,after_stable=public_snapshot(gh,args.candidate)
+    if (snapshot(after)!=snapshot(beta) or
+        ((after_stable["id"],after_stable["tag_name"]) if after_stable else None)!=
+        ((stable["id"],stable["tag_name"]) if stable else None)):
+        raise Blocked("Release-Kanäle haben sich während der Prüfung geändert.")
+    current_holds=read_limited(args.holds,65536)
+    no_objections(json_object(current_holds),[beta["tag_name"]])
+    if current_holds!=initial_holds:raise Blocked("Einwandliste wurde während der Prüfung geändert.")
+    return {"mode":"public-beta-dry-run","verified_beta":beta["tag_name"],
+            "requires_separate_draft_and_admin_preflight":True,"publication_authorized":False}
 
 
 class GitHub:
@@ -347,19 +396,30 @@ def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", required=True)
     cli.add_argument("--candidate", required=True)
-    cli.add_argument("--release-key", type=Path, required=True, help="Fest hinterlegter öffentlicher Releaseschlüssel")
-    cli.add_argument("--holds", type=Path, required=True, help="Private, betreibergepflegte Einwandliste")
+    cli.add_argument("--release-key", type=Path, help="Fest hinterlegter öffentlicher Releaseschlüssel")
+    cli.add_argument("--holds", type=Path, help="Private, betreibergepflegte Einwandliste")
     cli.add_argument("--pilot-id")
     cli.add_argument("--pilot-key", type=Path, help="Separater öffentlicher Nachweisschlüssel des Piloten")
     cli.add_argument("--evidence", type=Path)
     cli.add_argument("--evidence-signature", type=Path)
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument("--inspect-public", action="store_true")
+    mode.add_argument("--pilot-only", action="store_true")
     cli.add_argument("--openssl", default="openssl")
     cli.add_argument("--gh", default="gh")
     args = cli.parse_args(argv)
     try:
-        distinct_keys(args.openssl, args.release_key, args.pilot_key)
-        with tempfile.TemporaryDirectory(prefix="wfd-channels-") as tmp:
-            result = perform(GitHub(args.repo, args.gh), args, Path(tmp), datetime.now(timezone.utc))
+        gh=GitHub(args.repo,args.gh)
+        if args.inspect_public:
+            beta,stable=public_snapshot(gh,args.candidate)
+            result={"mode":"public-metadata-only","beta":beta["tag_name"],
+                    "immutable":True,"publication_authorized":False}
+        else:
+            if not args.release_key or not args.holds:raise Blocked("Privater Prüfkontext fehlt.")
+            distinct_keys(args.openssl, args.release_key, args.pilot_key)
+            with tempfile.TemporaryDirectory(prefix="wfd-channels-") as tmp:
+                check=perform_public if args.pilot_only else perform
+                result=check(gh,args,Path(tmp),datetime.now(timezone.utc))
     except (Blocked, OSError, subprocess.SubprocessError) as error:
         message = str(error) if isinstance(error, Blocked) else "Datei oder benötigtes Werkzeug nicht verfügbar."
         print(f"Freigabe gestoppt: {message}", file=sys.stderr)

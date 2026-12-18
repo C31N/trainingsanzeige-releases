@@ -274,3 +274,60 @@ def test_protocol_with_real_signatures_and_no_live_github(tmp_path, kind):
         assert gh.actions == ([(2, False), (3, True)] if kind == "apply" else [])
         assert promotion.asset_snapshot(gh.release(2)) == promotion.asset_snapshot(beta)
         assert promotion.asset_snapshot(gh.release(3)) == promotion.asset_snapshot(draft)
+
+@pytest.mark.parametrize('state', ['ok','mutable','two-newer','wrong-tag','no-beta'])
+def test_public_pilot_selection(state):
+    stable=release(1,'trainingsanzeige-v2.5.13')
+    beta=release(2,'trainingsanzeige-v2.5.14',beta=True,immutable=state!='mutable')
+    old=release(3,'trainingsanzeige-v2.5.12',beta=True)
+    legacy=release(4,'trainingsanzeige-v2.21.44',beta=True)
+    rows=[stable,old,legacy]
+    if state!='no-beta':rows.append(beta)
+    if state=='two-newer':rows.append(release(5,'trainingsanzeige-v2.5.15',beta=True))
+    tag='trainingsanzeige-v2.5.12' if state=='wrong-tag' else beta['tag_name']
+    if state=='ok':
+        assert promotion.choose_public_pilot(rows,tag)==(beta,stable)
+    else:
+        with pytest.raises(promotion.Blocked):promotion.choose_public_pilot(rows,tag)
+
+def test_historical_betas_not_future_candidates():
+    stable=release(1,'trainingsanzeige-v2.5.13')
+    beta=release(2,'trainingsanzeige-v2.5.14',beta=True)
+    old=release(3,'trainingsanzeige-v2.5.12',beta=True)
+    legacy=release(4,'trainingsanzeige-v2.21.44',beta=True)
+    draft=release(5,'trainingsanzeige-v2.5.15',draft=True)
+    assert promotion.choose_plan([stable,beta,old,legacy,draft],draft['tag_name']).beta==beta
+
+@pytest.mark.parametrize('case',['ok','tampered','newer-appears','hold-arrives'])
+def test_public_protocol_no_draft_or_admin_permission(tmp_path,case):
+    ssl=get_openssl()
+    private,key=make_key(ssl,tmp_path,'release')
+    pprivate,pkey=make_key(ssl,tmp_path,'pilot')
+    stable=release(1,'trainingsanzeige-v2.5.13')
+    beta,assets=signed_release(ssl,private,tmp_path,2,'trainingsanzeige-v2.5.14',beta=True)
+    gh=FakeGh([stable,beta,release(3,'trainingsanzeige-v2.5.12',beta=True)],assets)
+    def admin_denied():raise AssertionError('read-only workflow requested administration')
+    gh.immutable_enabled=admin_denied
+    holds,ev,es=(tmp_path/n for n in ('holds.json','evidence.json','evidence.sig'))
+    holds.write_text('{"format":1,"paused":false,"blocked_tags":{}}')
+    ev.write_text(json.dumps(evidence(beta)));sign(ssl,pprivate,ev,es)
+    args=SimpleNamespace(candidate=beta['tag_name'],repo=REPO,pilot_id='dalum-approved-pilot',evidence=ev,
+        evidence_signature=es,holds=holds,openssl=ssl,release_key=key,pilot_key=pkey)
+    if case=='tampered':gh.assets[beta['assets'][0]['id']]=b'bad'
+    if case in ('newer-appears','hold-arrives'):
+        base=gh.releases;count=0
+        def changed():
+            nonlocal count
+            count+=1
+            if count==2:
+                if case=='newer-appears':gh.rows[4]=release(4,'trainingsanzeige-v2.5.15',beta=True)
+                else:holds.write_text('{"format":1,"paused":true,"blocked_tags":{}}')
+            return base()
+        gh.releases=changed
+    work=tmp_path/'work';work.mkdir()
+    if case=='ok':
+        result=promotion.perform_public(gh,args,work,NOW)
+        assert result['verified_beta']==beta['tag_name'] and result['publication_authorized'] is False
+    else:
+        with pytest.raises(promotion.Blocked):promotion.perform_public(gh,args,work,NOW)
+    assert not gh.actions

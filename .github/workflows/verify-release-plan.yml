@@ -4,9 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       candidate:
-        description: Exakter bereits vorhandener numerischer Release-Entwurf
+        description: Exakter aktuell veröffentlichter numerischer Beta-Tag
         required: true
         type: string
+      mode:
+        description: Öffentliche Metadaten oder signierter Pilotnachweis
+        required: true
+        default: inspect
+        type: choice
+        options: [inspect, verify]
 
 permissions:
   contents: read
@@ -39,7 +45,18 @@ jobs:
             "repos/C31N/trainingsanzeige-releases/contents/release-tools/verify-release-plan.py?ref=$GITHUB_SHA" \
             > "$RUNNER_TEMP/verify-release-plan.py"
           test -s "$RUNNER_TEMP/verify-release-plan.py"
+      - name: Angebundenen öffentlichen Beta-Stand prüfen (ohne Geheimnisse)
+        if: inputs.mode == 'inspect'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/verify-release-plan.py" --repo C31N/trainingsanzeige-releases \
+            --candidate "$CANDIDATE" --inspect-public
       - name: Manifest und Pilotbeleg prüfen (Dry-run)
+        if: inputs.mode == 'verify'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +72,10 @@ jobs:
           umask 077
           [[ "$CANDIDATE" =~ ^trainingsanzeige-v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$ ]]
           for name in TA_RELEASE_PUB TA_PILOT_PUB TA_PILOT_ID TA_HOLDS TA_EVIDENCE TA_PROOF_SIG; do
-            test -n "${!name}"
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Privater signierter Prüfkontext fehlt; keine Freigabe."
+              exit 2
+            fi
           done
           work="$(mktemp -d "$RUNNER_TEMP/ta-readonly.XXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
@@ -66,7 +86,7 @@ jobs:
           printf '%s' "$TA_PROOF_SIG" | base64 --decode > "$work/pilot.sig"
           unset TA_RELEASE_PUB TA_PILOT_PUB TA_HOLDS TA_EVIDENCE TA_PROOF_SIG
           python3 "$RUNNER_TEMP/verify-release-plan.py" \
-            --repo C31N/trainingsanzeige-releases --candidate "$CANDIDATE" \
+            --repo C31N/trainingsanzeige-releases --candidate "$CANDIDATE" --pilot-only \
             --release-key "$work/release.pem" --holds "$work/holds.json" \
             --pilot-id "$TA_PILOT_ID" --pilot-key "$work/pilot.pem" \
             --evidence "$work/pilot.json" --evidence-signature "$work/pilot.sig"
