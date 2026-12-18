@@ -1,4 +1,4 @@
-name: Trainingsanzeige Freigabe pr├╝fen (nur lesen)
+name: Trainingsanzeige Freigabe prüfen (nur lesen)
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 10
     environment: release-readonly
     steps:
-      - name: Gepr├╝ften Quellstand lesen
+      - name: Geprüften Quellstand lesen
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,7 +39,7 @@ jobs:
             "repos/C31N/trainingsanzeige-releases/contents/release-tools/verify-release-plan.py?ref=$GITHUB_SHA" \
             > "$RUNNER_TEMP/verify-release-plan.py"
           test -s "$RUNNER_TEMP/verify-release-plan.py"
-      - name: Manifest und Pilotbeleg pr├╝fen (Dry-run)
+      - name: Manifest und Pilotbeleg prüfen (Dry-run)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
