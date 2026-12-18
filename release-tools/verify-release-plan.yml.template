@@ -1,0 +1,72 @@
+name: Trainingsanzeige Freigabe pr├╝fen (nur lesen)
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exakter bereits vorhandener numerischer Release-Entwurf
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trainingsanzeige-release-readonly
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'C31N/trainingsanzeige-releases' &&
+      github.ref_type == 'branch' &&
+      github.ref_protected &&
+      github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release-readonly
+    steps:
+      - name: Gepr├╝ften Quellstand lesen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40,64}$ ]]
+          gh api --hostname github.com --method GET \
+            -H 'Accept: application/vnd.github.raw+json' \
+            "repos/C31N/trainingsanzeige-releases/contents/release-tools/verify-release-plan.py?ref=$GITHUB_SHA" \
+            > "$RUNNER_TEMP/verify-release-plan.py"
+          test -s "$RUNNER_TEMP/verify-release-plan.py"
+      - name: Manifest und Pilotbeleg pr├╝fen (Dry-run)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+          TA_RELEASE_PUB: ${{ secrets.TA_RELEASE_VERIFY_PEM }}
+          TA_PILOT_PUB: ${{ secrets.TA_PILOT_VERIFY_PEM }}
+          TA_PILOT_ID: ${{ secrets.TA_DALUM_PILOT_ID }}
+          TA_HOLDS: ${{ secrets.TA_RELEASE_HOLDS_JSON }}
+          TA_EVIDENCE: ${{ secrets.TA_PILOT_EVIDENCE_B64 }}
+          TA_PROOF_SIG: ${{ secrets.TA_PILOT_EVIDENCE_SIG_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$CANDIDATE" =~ ^trainingsanzeige-v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})$ ]]
+          for name in TA_RELEASE_PUB TA_PILOT_PUB TA_PILOT_ID TA_HOLDS TA_EVIDENCE TA_PROOF_SIG; do
+            test -n "${!name}"
+          done
+          work="$(mktemp -d "$RUNNER_TEMP/ta-readonly.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s' "$TA_RELEASE_PUB" > "$work/release.pem"
+          printf '%s' "$TA_PILOT_PUB" > "$work/pilot.pem"
+          printf '%s' "$TA_HOLDS" > "$work/holds.json"
+          printf '%s' "$TA_EVIDENCE" | base64 --decode > "$work/pilot.json"
+          printf '%s' "$TA_PROOF_SIG" | base64 --decode > "$work/pilot.sig"
+          unset TA_RELEASE_PUB TA_PILOT_PUB TA_HOLDS TA_EVIDENCE TA_PROOF_SIG
+          python3 "$RUNNER_TEMP/verify-release-plan.py" \
+            --repo C31N/trainingsanzeige-releases --candidate "$CANDIDATE" \
+            --release-key "$work/release.pem" --holds "$work/holds.json" \
+            --pilot-id "$TA_PILOT_ID" --pilot-key "$work/pilot.pem" \
+            --evidence "$work/pilot.json" --evidence-signature "$work/pilot.sig"
