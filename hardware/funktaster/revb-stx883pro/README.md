@@ -6,4 +6,6 @@ Die in Dalum eingesetzte B0.10-S2 wurde nach der Fertigung an Lötstellen nachbe
 
 [Praktische Programmierung B0.10 mit echten Flash-Nachweisen (Buzzer 2 und 3)](PROGRAMMIERUNG_B010_PRAXIS.md)
 
+[Windows Buzzer-Werkstatt: Programmierung, Live-Funk, Platinen und Abnahme](werkstatt-windows/README.md)
+
 [Zuordnung und Sperrzeit je Buzzer](../../../docs/BUZZER-DISZIPLINWECHSEL.md)
