@@ -6,8 +6,8 @@ if not exist "venv\Scripts\python.exe" (
 )
 venv\Scripts\python.exe -m pip install pyinstaller
 if errorlevel 1 exit /b 1
-venv\Scripts\python.exe -m PyInstaller --noconfirm --windowed --name Buzzer-Werkstatt --distpath dist --workpath build --specpath . app.py
+venv\Scripts\python.exe -m PyInstaller --noconfirm --windowed --name Buzzer-Werkstatt --icon Buzzer-Werkstatt.ico --distpath dist --workpath build --specpath . app.py
 if errorlevel 1 exit /b 1
-powershell -NoProfile -Command "Copy-Item -LiteralPath 'firmware','project-data','parts.csv','README.md' -Destination 'dist\Buzzer-Werkstatt' -Recurse -Force"
+powershell -NoProfile -Command "Copy-Item -LiteralPath 'firmware','project-data','parts.csv','README.md','Buzzer-Werkstatt.ico','Buzzer-Logo.png','Setup-Programmierwerkzeuge.cmd' -Destination 'dist\Buzzer-Werkstatt' -Recurse -Force"
 if errorlevel 1 exit /b 1
 echo Fertig: dist\Buzzer-Werkstatt\Buzzer-Werkstatt.exe

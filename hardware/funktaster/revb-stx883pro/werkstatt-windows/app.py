@@ -19,6 +19,9 @@ class App:
         root.geometry(f'{w}x{h}+{max(0,(sw-w)//2)}+{max(0,(sh-h)//2-20)}');root.minsize(min(890,w),min(650,h))
         root.tk.call('tk','scaling',min(float(root.tk.call('tk','scaling')),1.35))
         root.configure(bg=BG);root.protocol('WM_DELETE_WINDOW',self.close)
+        try:
+            root.iconbitmap(str(ROOT/'Buzzer-Werkstatt.ico'))
+        except tk.TclError:pass
         style=ttk.Style(root);style.theme_use('clam')
         style.configure('TFrame',background=BG);style.configure('Card.TFrame',background=WHITE)
         style.configure('TLabel',background=BG,foreground=DARK,font=('Segoe UI',11))
@@ -32,17 +35,22 @@ class App:
         style.configure('Treeview',font=('Segoe UI',11),rowheight=27,background=WHITE,fieldbackground=WHITE)
         style.configure('Treeview.Heading',font=('Segoe UI',10,'bold'),background='#e4f0fa',foreground=DARK)
         self.messages=queue.Queue();self.rx_stop=threading.Event();self.rx_process=None;self.rx_active=False;self.program_active=False
-        self.counter=rf.Counters();self.plan={};self.tools=programmer.detect_tools();self.port=tk.StringVar()
+        self.counter=rf.Counters();self.plan={};self.rx_session=None;self.tools=programmer.detect_tools();self.port=tk.StringVar()
         self.status=tk.StringVar(value='Bereit • Empfang aus • keine Programmierung aktiv')
         hdr=tk.Frame(root,bg='#006bb5',padx=24,pady=9);hdr.pack(fill='x')
-        tk.Label(hdr,text='WASSERFREUNDE DALUM',font=('Segoe UI',11,'bold'),bg='#006bb5',fg='#d6edff').pack(anchor='w')
-        tk.Label(hdr,text='Buzzer-Werkstatt',font=('Segoe UI',23,'bold'),bg='#006bb5',fg=WHITE).pack(anchor='w')
-        tk.Label(hdr,text='Platinen · Bauteile · Programmierung · Live-Funkprüfung',font=('Segoe UI',11),bg='#006bb5',fg=WHITE).pack(anchor='w')
+        try:
+            self.header_logo=tk.PhotoImage(file=str(ROOT/'Buzzer-Logo.png')).subsample(3,3)
+            tk.Label(hdr,image=self.header_logo,bg='#006bb5',borderwidth=0).pack(side='left',padx=(0,14))
+        except tk.TclError:pass
+        brand=tk.Frame(hdr,bg='#006bb5');brand.pack(side='left',fill='x',expand=True)
+        tk.Label(brand,text='WASSERFREUNDE DALUM',font=('Segoe UI',11,'bold'),bg='#006bb5',fg='#d6edff').pack(anchor='w')
+        tk.Label(brand,text='Buzzer-Werkstatt',font=('Segoe UI',23,'bold'),bg='#006bb5',fg=WHITE).pack(anchor='w')
+        tk.Label(brand,text='Platinen · Bauteile · Programmierung · Live-Funkprüfung',font=('Segoe UI',11),bg='#006bb5',fg=WHITE).pack(anchor='w')
         ttk.Label(root,textvariable=self.status,padding=(18,5)).pack(side='bottom',fill='x')
         self.notebook=ttk.Notebook(root);self.notebook.pack(fill='both',expand=True,padx=15,pady=(10,5))
         self.rx=ttk.Frame(self.notebook,padding=10);self.program=ttk.Frame(self.notebook,padding=10);self.project=ttk.Frame(self.notebook,padding=10);self.acceptance=ttk.Frame(self.notebook,padding=10)
         self.notebook.add(self.rx,text='Funkprüfung');self.notebook.add(self.program,text='Programmierung');self.notebook.add(self.project,text='Platinen & Teile');self.notebook.add(self.acceptance,text='Abnahme & Protokolle')
-        self.build_rx();self.build_program();self.build_project();self.build_acceptance();self.root.after(70,self.poll)
+        self.build_rx();self.build_program();self.build_project();self.build_acceptance();self.poll_job=self.root.after(70,self.poll)
     def card(self,parent,title):
         box=ttk.Frame(parent,style='Card.TFrame',padding=13);box.pack(fill='x',pady=(0,8))
         ttk.Label(box,text=title,style='Heading.TLabel').pack(anchor='w',pady=(0,7));return box
@@ -77,7 +85,7 @@ class App:
         except Exception:return messagebox.showerror('Prüfplan','Bitte 1 bis 1.000 Drücke angeben.')
         self.plan={i:n for i,v in self.ids.items() if v.get()}
         if not self.plan:return messagebox.showwarning('Prüfplan','Mindestens eine ID auswählen.')
-        self.counter=rf.Counters();self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
+        self.counter=rf.Counters();self.rx_session=None;self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
     def refresh(self):
         for i in range(1,10):
             e,k,c=self.counter.row(i);n=self.plan.get(i);expected='—' if n is None else n
@@ -91,21 +99,32 @@ class App:
         self.stopbtn.config(state='normal' if active else 'disabled');self.replaybtn.config(state='disabled' if active or self.program_active else 'normal')
         self.flashbtn.config(state='disabled' if active or self.program_active else 'normal')
         self.verifybtn.config(state='disabled' if active or self.program_active else 'normal')
+        busy=active or self.program_active
+        for button in (*self.step_buttons.values(),self.scanbtn,self.safecheck,self.overwritecheck):
+            button.config(state='disabled' if busy else 'normal')
+        for box in self.program_selectors:
+            box.config(state='disabled' if busy else 'readonly')
+    def begin_session(self,mode,name=None):
+        # A previous PASS must never count toward a new capture or file.
+        self.counter=rf.Counters()
+        self.rx_session={'mode':mode,'source':name,'started':datetime.datetime.now().isoformat(),
+                         'state':'running','finished':None}
+        self.refresh()
     def start_rx(self):
         if self.rx_active or self.program_active:return
         exe=Path(self.tools_vars['hackrf'].get())
         if not exe.is_file():return messagebox.showerror('HackRF','HackRF-Tool nicht gefunden. Unter Programmierung → Werkzeuge Pfad setzen.')
-        self.rx_stop.clear();self.rx_state(True);self.status.set('Empfang läuft · kein Senden')
+        self.begin_session('live');self.rx_stop.clear();self.rx_state(True);self.status.set('Empfang läuft · kein Senden')
         threading.Thread(target=self.worker,args=(exe,None),daemon=True).start()
     def replay(self):
         if self.rx_active or self.program_active:return
         fn=filedialog.askopenfilename(filetypes=[('HackRF IQ','*.iq *.bin'),('Alle Dateien','*.*')])
         if not fn:return
         if Path(fn).stat().st_size%2:return messagebox.showerror('IQ-Datei','Datei hat ungerade Bytezahl.')
-        self.rx_stop.clear();self.rx_state(True);self.status.set('Dateiauswertung · kein USB-Zugriff')
+        self.begin_session('replay',Path(fn).name);self.rx_stop.clear();self.rx_state(True);self.status.set('Dateiauswertung · kein USB-Zugriff')
         threading.Thread(target=self.worker,args=(None,Path(fn)),daemon=True).start()
     def worker(self,exe,path):
-        stream=rf.Stream();proc=None;log=None
+        stream=rf.Stream();proc=None;log=None;outcome=('failed','Empfang nicht abgeschlossen')
         try:
             if path:
                 f=path.open('rb')
@@ -125,12 +144,23 @@ class App:
                 if db is not None:self.messages.put(('rf',(hits,db)))
             finally:f.close()
             if proc and proc.poll() not in (0,None) and not self.rx_stop.is_set():raise RuntimeError('HackRF beendet. USB/Log prüfen.')
-            self.messages.put(('rx_end','Empfang gestoppt' if not path else 'Datei vollständig ausgewertet'))
-        except Exception as e:self.messages.put(('rx_end','Fehler: '+str(e)))
+            if self.rx_stop.is_set():outcome=('stopped','Empfang gestoppt')
+            elif path:outcome=('complete','Datei vollständig ausgewertet')
+            else:outcome=('failed','HackRF-Empfang unerwartet beendet')
+        except Exception as e:
+            if self.rx_stop.is_set():outcome=('stopped','Empfang gestoppt')
+            else:outcome=('failed','Fehler: '+str(e))
         finally:
-            if proc and proc.poll() is None:proc.terminate();proc.wait(timeout=5)
+            try:
+                if proc and proc.poll() is None:
+                    proc.terminate()
+                    try:proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill();proc.wait(timeout=5)
+            except Exception as e:outcome=('failed','Fehler beim Stoppen: '+str(e))
             if log:log.close()
             self.rx_process=None
+            self.messages.put(('rx_end',outcome))
     def stop_rx(self):
         self.rx_stop.set()
         if self.rx_process and self.rx_process.poll() is None:self.rx_process.terminate()
@@ -144,39 +174,56 @@ class App:
     def export(self):
         path=filedialog.asksaveasfilename(defaultextension='.json',initialfile='Buzzer-Pruefbericht.json',filetypes=[('JSON','*.json')])
         if not path:return
-        r={'created':datetime.datetime.now().isoformat(),'plan':self.plan,'summary':self.counter.summary(),'frames':self.counter.frames,'rx_only':True,'absolute_power_calibrated':False,'acceptance':'Nahbereich/CRC, keine elektrische oder Hallen-Endabnahme'}
+        r={'created':datetime.datetime.now().isoformat(),'capture':self.rx_session,'plan':self.plan,'summary':self.counter.summary(),'frames':self.counter.frames,'rx_only':True,'absolute_power_calibrated':False,'acceptance':'Nahbereich/CRC, keine elektrische oder Hallen-Endabnahme'}
         Path(path).write_text(json.dumps(r,indent=2),encoding='utf-8');self.status.set('Prüfbericht gespeichert: '+path)
     def build_program(self):
-        top=self.card(self.program,'Sichere Programmierung und Rücklesen')
-        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x')
+        top=self.card(self.program,'Programmierung · zwei getrennte Schritte')
         self.chip=tk.StringVar(value='U1');self.id=tk.StringVar(value='1');self.revision=tk.StringVar(value='B0.10')
+        self.safe=tk.BooleanVar(value=False);self.overwrite=tk.BooleanVar(value=False)
+        self.hint=tk.StringVar();self.safe_text=tk.StringVar();self.port_status=tk.StringVar()
+        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x',pady=(0,5))
+        row.columnconfigure(0,weight=1);row.columnconfigure(1,weight=1)
+        self.step_buttons={}
+        for col,chip,label in ((0,'U1','1  UPDI Friend · J4 · ATtiny402'),(1,'U4','2  DIAMEX ISP · J5 · ATtiny13A')):
+            button=ttk.Button(row,text=label,command=lambda c=chip:self.select_programmer(c))
+            button.grid(row=0,column=col,sticky='ew',padx=(0,4) if col==0 else (4,0));self.step_buttons[chip]=button
+        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x',pady=(1,3))
         ttk.Label(row,text='Buzzer-ID:',style='Card.TLabel').pack(side='left')
-        idbox=ttk.Combobox(row,textvariable=self.id,values=list(range(1,10)),width=5,state='readonly');idbox.pack(side='left',padx=8)
+        idbox=ttk.Combobox(row,textvariable=self.id,values=list(range(1,10)),width=5,state='readonly');idbox.pack(side='left',padx=6)
         ttk.Label(row,text='Revision:',style='Card.TLabel').pack(side='left',padx=(8,0))
         revbox=ttk.Combobox(row,textvariable=self.revision,values=['B0.10','B0.11'],width=7,state='readonly');revbox.pack(side='left',padx=6)
-        ttk.Label(row,text='Controller:',style='Card.TLabel').pack(side='left',padx=(8,0))
-        ch=ttk.Combobox(row,textvariable=self.chip,values=['U1','U4'],width=5,state='readonly');ch.pack(side='left',padx=7)
-        ch.bind('<<ComboboxSelected>>',lambda _:self.refresh_ports())
         ttk.Label(row,text='COM-Port:',style='Card.TLabel').pack(side='left',padx=(8,0))
-        self.ports=ttk.Combobox(row,textvariable=self.port,width=10,state='readonly');self.ports.pack(side='left',padx=8)
-        ttk.Button(row,text='USB suchen',command=self.refresh_ports).pack(side='left')
-        self.hint=tk.StringVar();ttk.Label(top,textvariable=self.hint,style='Card.TLabel').pack(anchor='w',pady=7)
-        self.safe=tk.BooleanVar(value=False);self.overwrite=tk.BooleanVar(value=False)
-        idbox.bind('<<ComboboxSelected>>',lambda _:self.safe.set(False));revbox.bind('<<ComboboxSelected>>',lambda _:self.safe.set(False));self.ports.bind('<<ComboboxSelected>>',lambda _:self.safe.set(False))
-        ttk.Checkbutton(top,text='Ich bestätige: richtige Platine und Stecker, 3,3 V, Akku und anderer Programmer getrennt.',variable=self.safe).pack(anchor='w')
-        ttk.Checkbutton(top,text='Bewusst vorhandene abweichende Firmware überschreiben (Sicherung wird erstellt).',variable=self.overwrite).pack(anchor='w')
-        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x',pady=7)
-        self.verifybtn=ttk.Button(row,text='Nur lesen / prüfen',command=lambda:self.program_start('verify'));self.verifybtn.pack(side='left',padx=4)
-        self.flashbtn=ttk.Button(row,text='Programmieren & verifizieren',style='Blue.TButton',command=lambda:self.program_start('program'));self.flashbtn.pack(side='left',padx=4)
-        self.toolframe=self.card(self.program,'Werkzeuge · Pfade')
+        self.ports=ttk.Combobox(row,textvariable=self.port,width=10,state='readonly');self.ports.pack(side='left',padx=6)
+        self.scanbtn=ttk.Button(row,text='USB suchen',command=self.refresh_ports);self.scanbtn.pack(side='left')
+        self.program_selectors=(idbox,revbox,self.ports)
+        ttk.Label(top,textvariable=self.port_status,style='Card.TLabel').pack(anchor='w',pady=(1,1))
+        ttk.Label(top,textvariable=self.hint,style='Card.TLabel',wraplength=730).pack(anchor='w',pady=(1,4))
+        for box in (idbox,revbox,self.ports):
+            box.bind('<<ComboboxSelected>>',lambda _:self.reset_program_confirmation())
+        self.safecheck=ttk.Checkbutton(top,textvariable=self.safe_text,variable=self.safe)
+        self.safecheck.pack(anchor='w')
+        self.overwritecheck=ttk.Checkbutton(top,text='Abweichende vorhandene Firmware bewusst überschreiben (Sicherung wird erstellt).',variable=self.overwrite)
+        self.overwritecheck.pack(anchor='w')
+        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x',pady=(5,0))
+        self.verifybtn=ttk.Button(row,command=lambda:self.program_start('verify'));self.verifybtn.pack(side='left',padx=(0,5))
+        self.flashbtn=ttk.Button(row,style='Blue.TButton',command=lambda:self.program_start('program'));self.flashbtn.pack(side='left',padx=5)
+        ttk.Button(row,text='Protokolle öffnen',command=lambda:self.open_local(ROOT/'protokolle')).pack(side='left',padx=5)
+        self.tools_toggle=ttk.Button(self.program,text='Werkzeuge & Pfade anzeigen',command=self.toggle_tools)
+        self.tools_toggle.pack(anchor='w',pady=(0,4))
+        self.toolframe=ttk.Frame(self.program,style='Card.TFrame',padding=7)
         self.tools_vars={k:tk.StringVar(value=v) for k,v in self.tools.items()}
         for k in ('hackrf','pymcuprog','avrdude','avrdude_conf'):
             r=ttk.Frame(self.toolframe,style='Card.TFrame');r.pack(fill='x')
             ttk.Label(r,text=k,width=15,style='Card.TLabel').pack(side='left')
             ttk.Entry(r,textvariable=self.tools_vars[k]).pack(side='left',fill='x',expand=True,padx=3)
             ttk.Button(r,text='…',command=lambda key=k:self.choose_tool(key)).pack(side='left')
-        self.program_log=tk.Text(self.program,height=10,bg=WHITE,fg=DARK,wrap='word',font=('Consolas',9));self.program_log.pack(fill='both',expand=True)
+        self.program_log=tk.Text(self.program,height=4,bg=WHITE,fg=DARK,wrap='word',font=('Consolas',9));self.program_log.pack(fill='both',expand=True)
         self.refresh_ports()
+    def toggle_tools(self):
+        if self.toolframe.winfo_manager():
+            self.toolframe.pack_forget();self.tools_toggle.config(text='Werkzeuge & Pfade anzeigen')
+        else:
+            self.toolframe.pack(fill='x',pady=(0,4),before=self.program_log);self.tools_toggle.config(text='Werkzeuge & Pfade ausblenden')
     def build_acceptance(self):
         a=self.card(self.acceptance,'Abnahme pro physischem Buzzer')
         row=ttk.Frame(a,style='Card.TFrame');row.pack(fill='x')
@@ -214,15 +261,30 @@ class App:
     def choose_tool(self,k):
         p=filedialog.askopenfilename()
         if p:self.tools_vars[k].set(p)
+    def reset_program_confirmation(self):
+        self.safe.set(False);self.overwrite.set(False)
+    def select_programmer(self,chip):
+        if self.program_active or self.rx_active:return
+        if chip not in ('U1','U4'):raise ValueError('Unbekannter Programmierweg')
+        self.chip.set(chip);self.refresh_ports()
     def refresh_ports(self):
+        if self.program_active or self.rx_active:return
+        chip=self.chip.get();updi=chip=='U1'
+        for key,button in self.step_buttons.items():
+            button.configure(style='Blue.TButton' if key==chip else 'TButton')
         try:
             from serial.tools import list_ports
-            ids=(0x1a86,0x7523) if self.chip.get()=='U1' else (0x16c0,0x2a9b)
-            ports=[p.device for p in list_ports.comports() if (p.vid,p.pid)==ids]
-        except ImportError:ports=[]
+            ids=(0x1a86,0x7523) if updi else (0x16c0,0x2a9b)
+            ports=sorted({p.device for p in list_ports.comports() if (p.vid,p.pid)==ids})
+        except (ImportError,OSError):ports=[]
         self.ports.config(values=ports);self.port.set(ports[0] if len(ports)==1 else '')
-        self.hint.set('U1: J4 · UPDI Friend auf 3 V · HOLD, bei allen IDs gleich.' if self.chip.get()=='U1' else 'U4: J5 · DIAMEX, externe 3,3 V · beide Target-Schalter AUS · individuelle ID.')
-        self.safe.set(False)
+        name='UPDI Friend' if updi else 'DIAMEX'
+        self.port_status.set(f'{name}: '+('kein passender USB-Adapter gefunden' if not ports else f'{len(ports)} passender Adapter / '+', '.join(ports)))
+        self.hint.set('J4 · UPDI Friend auf 3 V · HOLD-Firmware für alle IDs identisch.' if updi else 'J5 · DIAMEX AVR-ISP2 · externe geregelte 3,3 V · beide Target-Schalter AUS · eigene Firmware je Buzzer-ID.')
+        self.safe_text.set('J4 / 3 V bestätigt, Akku und DIAMEX getrennt.' if updi else 'J5 / 3,3 V bestätigt, beide Target-Schalter AUS, Akku und UPDI getrennt.')
+        self.verifybtn.config(text=name+' · Nur lesen / prüfen')
+        self.flashbtn.config(text=name+' · Programmieren & verifizieren')
+        self.reset_program_confirmation()
     def program_start(self,mode):
         if self.program_active or self.rx_active:return
         if not self.safe.get():return messagebox.showwarning('Sicherheitsprüfung','Bitte zuerst Anschlussbedingungen bestätigen.')
@@ -270,15 +332,21 @@ class App:
             while True:
                 k,v=self.messages.get_nowait()
                 if k=='rf':self.counter.add(v[0]);self.refresh();self.draw(v[1])
-                elif k=='rx_end':self.rx_state(False);self.status.set(v);self.refresh()
+                elif k=='rx_end':
+                    state,status=v
+                    if self.rx_session:
+                        self.rx_session.update(state=state,finished=datetime.datetime.now().isoformat())
+                    self.rx_state(False);self.status.set(status);self.refresh()
                 elif k=='log':
                     self.program_log.insert('end',str(v).rstrip()+'\n');self.program_log.see('end')
                 elif k=='program_end':
                     self.program_active=False;self.rx_state(False);self.status.set(v);self.program_log.insert('end',v+'\n');self.program_log.see('end')
         except queue.Empty:pass
-        self.root.after(70,self.poll)
+        self.poll_job=self.root.after(70,self.poll)
     def close(self):
         if self.program_active:return messagebox.showwarning('Programmierung','Während eines Programmierlaufs nicht schließen.')
-        self.stop_rx();self.root.destroy()
+        self.stop_rx()
+        self.root.after_cancel(self.poll_job)
+        self.root.destroy()
 if __name__=='__main__':
     root=tk.Tk();App(root);root.mainloop()
