@@ -13,6 +13,8 @@ Für den bestehenden V5-Aufbau gibt es eine [ATtiny402-Impulsverlängerung als R
 
 ## Welche Anleitung brauche ich?
 
+- [B0.10: praktische Programmierung mit realen Flash- und Fuse-Nachweisen](revb-stx883pro/PROGRAMMIERUNG_B010_PRAXIS.md)
+
 - [Lochrasterplan V5 mit Rückseitenverdrahtung](Lochrasterplan_Funktaster_V5_Rueckseitenverdrahtung.pdf)
 - [Programmieren mit DIAMEX](diamex/README_DIAMEX_Trainer.md)
 - [Kurzanleitung](diamex/KURZANLEITUNG.txt)

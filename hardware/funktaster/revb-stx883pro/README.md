@@ -4,4 +4,6 @@ Für ein neues Muster die [Fertigungsunterlagen B0.11](B0.11/README.md) verwende
 
 Die in Dalum eingesetzte B0.10-S2 wurde nach der Fertigung an Lötstellen nachbearbeitet. Die Betreiber bestätigen die Funktion mit Firmware V2-N9.1. Für Wartung und Programmierung dieser Geräte stehen die [Bestandsunterlagen](dokumentation-b10-d2/README.md) bereit. U1 und U4 werden getrennt programmiert. Jeder physische Buzzer braucht eine eindeutige ID.
 
+[Praktische Programmierung B0.10 mit echten Flash-Nachweisen (Buzzer 2 und 3)](PROGRAMMIERUNG_B010_PRAXIS.md)
+
 [Zuordnung und Sperrzeit je Buzzer](../../../docs/BUZZER-DISZIPLINWECHSEL.md)
