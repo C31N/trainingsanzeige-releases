@@ -1,6 +1,6 @@
 # Programmierung Rev B0.10 – dokumentierte Praxisläufe Buzzer 2 und 3
 
-**26.12.2026, 15:05–15:09 Uhr (MEZ).** Erstprogrammierung beider Controller an der realen Platine. Flash und Fuses wurden unabhängig rückgelesen. Die reale Akku-, Taster- und Funkprüfung ist noch nicht bestätigt.
+**26.12.2026, 15:05–15:09 Uhr (MEZ).** Erstprogrammierung beider Controller an der realen Platine. Flash und Fuses wurden unabhängig rückgelesen. Zu diesem Zeitpunkt war die reale Funkprüfung noch offen; der anschließende Funknachweis steht in Kapitel 7.
 
 ## 1. Vorbereitung und Schutzmaßnahmen
 
@@ -103,3 +103,49 @@ U4 erhielt ausschließlich ATtiny13A_V2_N9_ID3.hex (SHA-256 b5e1c77f5eebedfa412f
 | Akku / Taster / Funk in Halle | noch zu prüfen |
 
 Die elektrische Ursache des vorübergehenden Verbindungsabbruchs wurde nicht bestimmt. Ein isolierter Programmierfehler ist kein Beleg für einen Defekt der Firmware oder der Platine.
+
+
+## 7. Reale Funkabnahme (Buzzer 2 und 3)
+
+26.12.2026, 15:21–15:22 Uhr MEZ. Beide Buzzer wurden nach der Programmierung vom Programmer getrennt, mit Akku und Antenne betrieben und vom Bediener nacheinander sowie gemeinsam gedrückt. Die Abstände zwischen den Drücken betrugen rund drei Sekunden. Gleichzeitigkeit der beiden Kontakte wurde nicht mit einem gemeinsamen elektrischen Trigger gemessen.
+
+Empfänger: HackRF One, Firmware v2.4.0, Empfang ausschließlich mit passiver Antenne. Mittelfrequenz 434,100 MHz (versetzt zur nominalen Sendefrequenz, damit die Empfangsmitte nicht den Träger verdeckt), Abtastrate 2 MS/s, Bandbreite 1,75 MHz, LNA 16 dB, VGA 16 dB, RF-Verstärker und Antennenspeisung aus. Je drei Versuche, jeweils 25 Sekunden I/Q-Aufzeichnung mit 50 Millionen komplexen Samples (100 MB je Datei). Eine separate drei Sekunden lange Leerlaufaufnahme dient zur Rauschreferenz.
+
+Beispiel für jede Empfangsaufnahme (Windows, originale HackRF-Werkzeuge):
+
+```powershell
+hackrf_info
+hackrf_transfer -r background.iq -f 434100000 -s 2000000 -b 1750000 -l 16 -g 16 -a 0 -p 0 -n 6000000
+hackrf_transfer -r buzzer2-01.iq -f 434100000 -s 2000000 -b 1750000 -l 16 -g 16 -a 0 -p 0 -n 50000000
+```
+
+Analog getrennte Aufnahmen für Buzzer 3 (buzzer3-01.iq) und beide zusammen (buzzer23-01.iq) erstellen. Nicht senden; die Option -r ist Empfang. Während einer laufenden Aufnahme nur die ausgewählten eigenen Prüfsender betätigen.
+
+Die I/Q-Amplitude wurde über jeweils zehn komplexe Samples in 5-µs-Abschnitten gemittelt, Schwellen am Leerlauf und gemessenen Signalpegel abgeleitet und kurze Pegelausreißer begrenzt. Der projektinterne [DIAMEX-V2-Referenzdecoder](firmware-nine-slot/tools/receiver_diamex5_reference.py) (Git-Blob 073ef6384a0e1845bd00ee2419ccb84e6159c91b) prüfte die CRC und exakte erwartete ID; fremde Protokolle wurden nicht ausgewertet. Für jeden erwarteten Sender können die archivierten I/Q-Dateien mit dem [Prüfskript](tools/check_buzzer_rx.py) erneut ausgewertet werden (Python 3.12, NumPy):
+
+```powershell
+python tools/check_buzzer_rx.py buzzer2-01.iq background.iq 2 buzzer2-01.json
+python tools/check_buzzer_rx.py buzzer3-01.iq background.iq 3 buzzer3-01.json
+python tools/check_buzzer_rx.py buzzer23-01.iq background.iq 2 buzzer23-id2.json
+python tools/check_buzzer_rx.py buzzer23-01.iq background.iq 3 buzzer23-id3.json
+```
+
+| Prüfung | Tasterereignisse | CRC-gültige Telegramme | Wiederholungen pro Ereignis |
+|---|---:|---:|---|
+| Buzzer 2 einzeln | 3/3 | 12/12 | 4, 4, 4 |
+| Buzzer 3 einzeln | 3/3 | 12/12 | 4, 4, 4 |
+| Beide gemeinsam, ID 2 | 3/3 | 12/12 | 4, 4, 4 |
+| Beide gemeinsam, ID 3 | 3/3 | 7/12 | 2, 3, 2 |
+| Beide gemeinsam, gesamt | 6/6 | 19/24 | Kein vollständiges Ereignis ausgefallen |
+
+Trägerfrequenz-Schätzung aus den Einzelaufnahmen: ID2 ca. 433,937 MHz; ID3 ca. 433,936 MHz. Es handelt sich nicht um kalibrierte HF-Messungen. Die fünf fehlenden Wiederholungen bei gemeinsamem Drücken sind ein realer Befund; die Ursache ist mit diesem Versuch nicht eindeutig isoliert.
+
+![Echte Funkprüfung](Buzzer-Funkmessung-20261226.png)
+
+SHA-256 der realen I/Q-Aufnahmen (lokal gesichert, nicht veröffentlicht):
+
+- buzzer2-01.iq: a6ed6f13335248867fb85bfa1ba90ffd557ff61826dc944452486042d094608b
+- buzzer3-01.iq: 1659c15238ac3a74f596adf9737573b1843d3b4ef8626c21720f8501e4d49e48
+- buzzer23-01.iq: 1f84b93996dd397afe95809160e1df94b2cc164e499477319f5d7ea3ece0e26e
+
+Ergebnis: beide Sender im getesteten Nahbereich erfolgreich empfangen, IDs eindeutig und alle sechs gemeinsamen Ereignisse erkannt. Die Hallenprüfung mit dem realen diamex-5-Empfänger, Reichweitenprüfung, lange Akku-Ruhezeiten, kalibrierte Sendeleistung, Duty-Cycle und Prüfung aller neun Geräte stehen weiterhin aus. Aus diesem Stichprobentest lässt sich keine Garantie für verlustfreie Funkübertragung ableiten.
