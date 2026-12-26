@@ -7,6 +7,8 @@ if errorlevel 1 goto failed
 venv\Scripts\python.exe verify_project_data.py
 if errorlevel 1 venv\Scripts\python.exe fetch_project_data.py
 if errorlevel 1 goto failed
+venv\Scripts\python.exe prepare_extended_firmware.py
+if errorlevel 1 goto failed
 echo Fertig. Start-Werkstatt.cmd oeffnen.
 pause
 exit /b 0

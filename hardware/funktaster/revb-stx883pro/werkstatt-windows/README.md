@@ -1,17 +1,23 @@
 # Windows Buzzer-Werkstatt · Wasserfreunde Dalum
 
-Die Werkstatt verbindet die bestehenden B0.10-S2 / B0.11 Projektunterlagen mit sicherer Programmierung und Empfangsprüfung für die neun DIAMEX-V2-N9.1-Sender. B0.11 ist eine separate Fertigungsrevision; die gleiche Firmware ist per offizieller Prüfsumme bestätigt, die reale Musterabnahme muss dennoch für die konkrete Platine erfolgen.
+Die Werkstatt verbindet die bestehenden B0.10-S2 / B0.11 Projektunterlagen mit sicherer Programmierung und Empfangsprüfung für DIAMEX-V2-N9.1-Sender. B0.11 ist eine separate Fertigungsrevision; die gleiche Firmware ist per offizieller Prüfsumme bestätigt, die reale Musterabnahme muss dennoch für die konkrete Platine erfolgen.
 
 ## Windows starten
 
-1. Python 3.12 installieren (inklusive Tk). Die offiziellen Werkzeuge HackRF (hackrf_transfer), Microchip pymcuprog und AVRDUDE 6.3.0-arduino17 werden verwendet. Die Werkstatt findet auf dem bereits geprüften Notebook die bereits geprüften Werkzeuge; auf anderen PCs unter **Programmierung → Werkzeuge** die tatsächlichen Pfade wählen. AVRDUDE-Konfigurationsdatei gehört zum verwendeten Programm.
-2. Einmal **Setup-Werkstatt.cmd** ausführen. Abhängigkeiten sowie, falls fehlend, die Original-Platinenunterlagen werden geladen. Die Unterlagen werden gegen die Projekt-Prüfsummen geprüft.
-3. **Start-Werkstatt.cmd** starten. Windows-GUI mit vier Bereichen.
+**Fertiges Windows-Paket:** Den gesamten Ordner entpacken und Buzzer-Werkstatt.exe öffnen. Keine Python-Installation, keine Arduino-Installation und keine externen Programmpfade für die gebündelten Werkzeuge nötig. Der PC benötigt weiterhin die passenden USB-Gerätetreiber (falls Windows diese nicht schon eingerichtet hat). Nicht nur die EXE kopieren: _internal, firmware, project-data und tools gehören zum Programm.
+
+- tools/HackRF: Empfangstool und benötigte DLLs
+- tools/pymcuprog: eigenständiges Microchip-UPDI-Werkzeug inklusive Python-Laufzeit und Abhängigkeiten
+- tools/AVRDUDE/bin und etc: DIAMEX-Programmierwerkzeug und passende Konfiguration
+- Werkzeuge & Pfade zeigt die automatisch aus dem tatsächlichen Programmordner gebildeten Pfade; ein anderer Ablageort des gesamten Ordners funktioniert ebenso.
+
+**Quellversion:** Python 3.12 mit Tk, Setup-Werkstatt.cmd für Python-Abhängigkeiten; Prepare-Tools.ps1 erstellt den lokalen Werkzeugordner aus vorhandenen, autorisierten Tool-Installationen. Prüfsummen mit verify_tools.py prüfen. Build-EXE.cmd erstellt die portable Version. Die Binärwerkzeuge werden lokal gebündelt, nicht in den Quellbranch hochgeladen.
 
 ### Funkprüfung
 
 - HackRF mit passiver Antenne anschließen. **Live starten** startet einen reinen Empfangsprozess (2 MS/s, 434,100 MHz Empfangsmitte, RF-Amp und Antennenspeisung aus). Keine Sendefunktion vorhanden.
 - Im Prüfplan IDs 1–9 auswählen, erwartete Drücke pro ID setzen, **Neue Prüfung** anklicken. Einzel- und Gruppenprüfungen möglich. Jede neue Live-Aufnahme und jede IQ-Datei startet die Zähler neu; der gewählte Prüfplan bleibt erhalten. Dann Geräte betätigen.
+- Das große Signaldiagramm zeigt die tatsächliche relative Leistung als 50-µs-Peak-Hüllkurve über der Aufnahmezeit und darunter für jede beobachtete/gewählte ID eine eigene farbige Spur. Gültige CRC-Telegramme sind als Striche markiert; erste Wiederholungen zusätzlich als Punkt. Zeitfenster Gesamt (bis 120 s), 5 s, 1 s, 0,2 s, 50 ms oder 10 ms und Schieberegler zur Navigation; Klick nahe einem Telegramm zeigt seinen Zeitpunkt, ID und Wiederholung. Dies ist keine Messung der exakten mechanischen Kontaktgleichzeitigkeit. Die ID-Tabelle ist per Schaltfläche einblendbar.
 - Nur DIAMEX-V2-Frames mit gültiger CRC und zulässiger ID werden gezählt. Vier Wiederholungen pro physischem Ereignis sind vorgesehen; Duplikate aus der überlappenden Auswertung werden nicht doppelt gezählt. Status **Alle Drücke erkannt** bei fehlenden Wiederholungen ausdrücklich von **Vollständig** unterscheiden. Keine kalibrierte Sendeleistungsmessung.
 - **IQ-Datei auswerten** spielt vorhandene HackRF I/Q-Dateien im selben Streamingdecoder ab (2 MS/s, 8-Bit komplex, 434,100 MHz Capture-Mitte). Keine Hardwareverbindung erforderlich. **Prüfbericht speichern** speichert JSON mit Zeitstempeln, Einzel-IDs, Wiederholungen, Soll und Ist sowie den tatsächlichen Aufnahme-/Abschlussstatus. Ein gestoppter oder fehlgeschlagener Lauf gilt nicht als vollständige Dateiauswertung.
 - Vorherige Tests Buzzer 2 und 3: je einzeln 3/3 Drücke, 12/12 CRC-Telegramme. Gemeinsam 6/6 Ereignisse, 19/24 Telegramme (12 ID2, 7 ID3). Diese Aufnahmen wurden mit der neuen Streaminglogik vollständig nachgebildet. Der reale Live-Empfangspfad hat 12 MB von der angeschlossenen Hardware gelesen; vollständige GUI-live-Betätigungsabnahme separat erwünscht.
@@ -33,7 +39,9 @@ Zwei getrennte lokale Originaldatenordner: B0.10-Bestandsdaten (Anleitung, Gerbe
 
 ### Abnahme & Protokolle
 
-Pro physischem Buzzer und Revision ein eigenes manuelles Abnahmeprotokoll. Messwerte und Prüfstatus müssen vom Bediener tatsächlich geprüft und eingetragen werden. Unbekannte Werte leer lassen; kein automatischer Fertigungs- oder Betriebsfreigabestatus. Die Protokolle bleiben standardmäßig lokal.
+Die Ansicht füllt sich automatisch aus tatsächlich vorliegenden Programmier-Rücklesenachweisen (U1/U4) und der aktuellen Funkprüfung. Keine Handeingaben für Messwerte, Prüffelder oder Bemerkungen. Fehlende, nicht geprüfte oder widersprüchliche Nachweise bleiben offen. Spannung, Strom, Temperatur, Hallenempfänger, tatsächliche Zeitgenauigkeit und Reichweite werden nicht aus Funkdaten hergeleitet.
+
+**PDF & JSON automatisch speichern** erstellt ein gestaltetes A4-Prüfprotokoll mit den drei Nachweisbereichen, Senderdaten, Signalgraphik und Quellstatus sowie JSON. Das letzte PDF lässt sich direkt öffnen. Eine Betriebsfreigabe wird nicht automatisch erteilt.
 
 ## Tests
 

@@ -9,6 +9,9 @@ from tkinter import ttk,messagebox,filedialog
 from pathlib import Path
 import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys
 import rf,programmer
+from signal_history import SignalHistory,color_for
+from acceptance_report import make_report
+from evidence import evidence
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 BLUE='#0077c7'; DARK='#102b49'; BG='#eaf3fa'; WHITE='#ffffff'; GREEN='#198851'; MUTED='#50657d'
 class App:
@@ -35,7 +38,7 @@ class App:
         style.configure('Treeview',font=('Segoe UI',11),rowheight=27,background=WHITE,fieldbackground=WHITE)
         style.configure('Treeview.Heading',font=('Segoe UI',10,'bold'),background='#e4f0fa',foreground=DARK)
         self.messages=queue.Queue();self.rx_stop=threading.Event();self.rx_process=None;self.rx_active=False;self.program_active=False
-        self.counter=rf.Counters();self.plan={};self.rx_session=None;self.tools=programmer.detect_tools();self.port=tk.StringVar()
+        self.counter=rf.Counters();self.plan={};self.rx_session=None;self.history=SignalHistory();self.tools=programmer.detect_tools();self.port=tk.StringVar()
         self.status=tk.StringVar(value='Bereit • Empfang aus • keine Programmierung aktiv')
         hdr=tk.Frame(root,bg='#006bb5',padx=24,pady=9);hdr.pack(fill='x')
         try:
@@ -50,50 +53,76 @@ class App:
         self.notebook=ttk.Notebook(root);self.notebook.pack(fill='both',expand=True,padx=15,pady=(10,5))
         self.rx=ttk.Frame(self.notebook,padding=10);self.program=ttk.Frame(self.notebook,padding=10);self.project=ttk.Frame(self.notebook,padding=10);self.acceptance=ttk.Frame(self.notebook,padding=10)
         self.notebook.add(self.rx,text='Funkprüfung');self.notebook.add(self.program,text='Programmierung');self.notebook.add(self.project,text='Platinen & Teile');self.notebook.add(self.acceptance,text='Abnahme & Protokolle')
-        self.build_rx();self.build_program();self.build_project();self.build_acceptance();self.poll_job=self.root.after(70,self.poll)
+        self.build_rx();self.build_program();self.build_project();self.build_acceptance();self.notebook.bind('<<NotebookTabChanged>>',lambda _:self.refresh_acceptance() if self.notebook.select()==str(self.acceptance) else None);self.poll_job=self.root.after(70,self.poll)
     def card(self,parent,title):
         box=ttk.Frame(parent,style='Card.TFrame',padding=13);box.pack(fill='x',pady=(0,8))
         ttk.Label(box,text=title,style='Heading.TLabel').pack(anchor='w',pady=(0,7));return box
     def build_rx(self):
-        top=self.card(self.rx,'Live-Empfang · 433 MHz · nur RX')
+        top=self.card(self.rx,'Funkprüfung · 433 MHz · nur Empfang')
         row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x')
-        self.startbtn=ttk.Button(row,text='▶ Live starten',style='Blue.TButton',command=self.start_rx);self.startbtn.pack(side='left',padx=(0,6))
-        self.stopbtn=ttk.Button(row,text='■ Stoppen',command=self.stop_rx,state='disabled');self.stopbtn.pack(side='left',padx=6)
-        self.replaybtn=ttk.Button(row,text='IQ-Datei auswerten',command=self.replay);self.replaybtn.pack(side='left',padx=6)
-        ttk.Button(row,text='Prüfbericht speichern',command=self.export).pack(side='left',padx=6)
-        ttk.Label(top,text='Nur CRC-geprüfte DIAMEX-V2-Telegramme, IDs 1–9. Keine HF-Leistungsmessung.',style='Card.TLabel').pack(anchor='w',pady=4)
-        plan=self.card(self.rx,'Prüfplan: erwartete Handbetätigungen')
-        row=ttk.Frame(plan,style='Card.TFrame');row.pack(fill='x')
+        self.startbtn=ttk.Button(row,text='▶ Live starten',style='Blue.TButton',command=self.start_rx);self.startbtn.pack(side='left',padx=(0,5))
+        self.stopbtn=ttk.Button(row,text='■ Stoppen',command=self.stop_rx,state='disabled');self.stopbtn.pack(side='left',padx=5)
+        self.replaybtn=ttk.Button(row,text='IQ-Datei auswerten',command=self.replay);self.replaybtn.pack(side='left',padx=5)
+        ttk.Button(row,text='Prüfbericht speichern',command=self.export).pack(side='left',padx=5)
+        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x',pady=(6,0))
+        ttk.Label(row,text='Prüfplan:',style='Card.TLabel').pack(side='left',padx=(0,4))
         self.ids={i:tk.BooleanVar(value=i in (2,3)) for i in range(1,10)}
-        for i,v in self.ids.items():ttk.Checkbutton(row,text=str(i),variable=v).pack(side='left',padx=4)
+        for i,v in self.ids.items():ttk.Checkbutton(row,text=str(i),variable=v).pack(side='left',padx=2)
         self.expected=tk.StringVar(value='3')
-        ttk.Label(row,text='Drücke je ID:',style='Card.TLabel').pack(side='left',padx=(18,4))
-        ttk.Spinbox(row,from_=1,to=1000,textvariable=self.expected,width=6).pack(side='left')
-        ttk.Button(row,text='Neue Prüfung',command=self.new_plan).pack(side='left',padx=10)
-        holder=ttk.Frame(self.rx);holder.pack(fill='both',expand=True)
-        self.table=ttk.Treeview(holder,columns=('id','events','frames','complete','expected','state'),show='headings',height=9)
-        for k,t,w in [('id','Buzzer-ID',90),('events','Drücke',100),('frames','Telegramme',130),('complete','4/4 Drücke',120),('expected','Soll-Drücke',110),('state','Prüfstatus',220)]:
-            self.table.heading(k,text=t);self.table.column(k,width=w,anchor='center')
+        ttk.Label(row,text='Drücke je ID:',style='Card.TLabel').pack(side='left',padx=(12,3))
+        ttk.Spinbox(row,from_=1,to=1000,textvariable=self.expected,width=5).pack(side='left')
+        ttk.Button(row,text='Neue Prüfung',command=self.new_plan).pack(side='left',padx=6)
+        self.extra_id=tk.StringVar(value='—')
+        ttk.Label(row,text='Zusatz:',style='Card.TLabel').pack(side='left',padx=(4,0))
+        ttk.Combobox(row,textvariable=self.extra_id,values=['—']+list(range(10,256)),width=5,state='readonly').pack(side='left')
+        holder=ttk.Frame(self.rx);holder.pack(side='bottom',fill='x',pady=(6,0));self.table_holder=holder
+        self.table=ttk.Treeview(holder,columns=('id','events','frames','complete','expected','state'),show='headings',height=2)
+        for k,t,w in [('id','Buzzer-ID',70),('events','Drücke',70),('frames','Telegramme',110),('complete','4/4 Drücke',100),('expected','Soll-Drücke',90),('state','Prüfstatus',180)]:
+            self.table.heading(k,text=t);self.table.column(k,width=w,minwidth=60,anchor='center')
+        scroll=ttk.Scrollbar(holder,orient='vertical',command=self.table.yview);self.table.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y')
         self.table.tag_configure('ok',foreground=GREEN);self.table.tag_configure('warn',foreground='#b45309')
         for i in range(1,10):self.table.insert('', 'end',iid=str(i),values=(f'{i:02d}',0,0,0,'—','Bereit'))
         self.table.pack(fill='both',expand=True)
-        self.wave=tk.Canvas(self.rx,bg=WHITE,height=72,highlightthickness=0);self.wave.pack(fill='x',pady=(8,0))
-        self.wave.create_text(18,15,anchor='nw',text='Live-Pegel relativ zum Rauschboden',fill=MUTED,font=('Segoe UI',10))
+        holder.pack_forget()
+        graph=ttk.Frame(self.rx,style='Card.TFrame',padding=8);graph.pack(fill='both',expand=True)
+        row=ttk.Frame(graph,style='Card.TFrame');row.pack(fill='x')
+        ttk.Label(row,text='Signalverlauf & Sender-Spuren',style='Heading.TLabel').pack(side='left')
+        self.zoom=tk.StringVar(value='Gesamt');self.pan=tk.DoubleVar(value=100);self.focus_time=None
+        z=ttk.Combobox(row,textvariable=self.zoom,values=['Gesamt','5 Sekunden','1 Sekunde','0,2 Sekunden','50 ms','10 ms'],width=13,state='readonly');z.pack(side='right',padx=4)
+        z.bind('<<ComboboxSelected>>',lambda _:self.change_zoom())
+        self.table_toggle=ttk.Button(row,text='ID-Tabelle anzeigen',command=self.toggle_rx_table);self.table_toggle.pack(side='right',padx=4)
+        ttk.Label(row,text='Zeitfenster:',style='Card.TLabel').pack(side='right')
+        self.wave=tk.Canvas(graph,bg='#f7fbff',height=180,highlightthickness=1,highlightbackground='#d7e5ef');self.wave.pack(fill='both',expand=True,pady=(5,2))
+        self.wave.bind('<Configure>',lambda _:self.redraw_signal())
+        self.wave.bind('<Button-1>',self.inspect_signal)
+        self.wave.bind('<Double-Button-1>',self.zoom_signal)
+        row=ttk.Frame(graph,style='Card.TFrame');row.pack(fill='x')
+        ttk.Label(row,text='Anfang',style='Card.TLabel').pack(side='left')
+        ttk.Scale(row,from_=0,to=100,variable=self.pan,command=lambda _:self.redraw_signal()).pack(side='left',fill='x',expand=True,padx=6)
+        ttk.Label(row,text='Ende',style='Card.TLabel').pack(side='left')
+        self.signal_detail=tk.StringVar(value='Relative Leistung · farbige CRC-Telegramme je ID · keine Kontaktzeitmessung')
+        ttk.Label(graph,textvariable=self.signal_detail,style='Card.TLabel',font=('Segoe UI',9)).pack(anchor='w')
     def new_plan(self):
         if self.rx_active:return messagebox.showwarning('Prüfung','Zuerst Live-Empfang stoppen.')
         try:n=int(self.expected.get());assert 1<=n<=1000
         except Exception:return messagebox.showerror('Prüfplan','Bitte 1 bis 1.000 Drücke angeben.')
         self.plan={i:n for i,v in self.ids.items() if v.get()}
+        if self.extra_id.get()!='—':self.plan[int(self.extra_id.get())]=n
         if not self.plan:return messagebox.showwarning('Prüfplan','Mindestens eine ID auswählen.')
-        self.counter=rf.Counters();self.rx_session=None;self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
+        self.counter=rf.Counters();self.rx_session=None;self.history.clear();self.redraw_signal();self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
     def refresh(self):
-        for i in range(1,10):
+        visible=set(range(1,10))|set(self.plan)|{i for i in self.counter.records if self.counter.row(i)[0]}
+        for item in self.table.get_children():
+            if int(item) not in visible:self.table.delete(item)
+        for i in sorted(visible):
+            if not self.table.exists(str(i)):self.table.insert('', 'end',iid=str(i))
             e,k,c=self.counter.row(i);n=self.plan.get(i);expected='—' if n is None else n
             if n is None:state='Empfangen' if e else 'Bereit';tag=''
             elif e==n:state='Alle Drücke erkannt' if k<4*n else 'Vollständig';tag='ok'
             elif e>n:state='Mehr als erwartet';tag='warn'
             else:state='Prüfung offen' if self.rx_active else 'Drücke fehlen';tag='warn' if not self.rx_active else ''
             self.table.item(str(i),values=(f'{i:02d}',e,f'{k}/{4*e}' if e else '0',c,expected,state),tags=(tag,) if tag else ())
+        if self.plan and len(self.plan)<=2:self.table.see(str(max(self.plan)))
     def rx_state(self,active):
         self.rx_active=active;self.startbtn.config(state='disabled' if active or self.program_active else 'normal')
         self.stopbtn.config(state='normal' if active else 'disabled');self.replaybtn.config(state='disabled' if active or self.program_active else 'normal')
@@ -102,11 +131,13 @@ class App:
         busy=active or self.program_active
         for button in (*self.step_buttons.values(),self.scanbtn,self.safecheck,self.overwritecheck):
             button.config(state='disabled' if busy else 'normal')
-        for box in self.program_selectors:
+        for box in (*self.program_selectors,*getattr(self,'acceptance_selectors',())):
             box.config(state='disabled' if busy else 'readonly')
     def begin_session(self,mode,name=None):
         # A previous PASS must never count toward a new capture or file.
         self.counter=rf.Counters()
+        if hasattr(self,'history'):
+            self.history.clear();self.focus_time=None;self.pan.set(100);self.redraw_signal()
         self.rx_session={'mode':mode,'source':name,'started':datetime.datetime.now().isoformat(),
                          'state':'running','finished':None}
         self.refresh()
@@ -139,9 +170,9 @@ class App:
                     raw=f.read(400_000)
                     if not raw:break
                     hits,db=stream.push(raw)
-                    if db is not None:self.messages.put(('rf',(hits,db)))
+                    if db is not None:self.messages.put(('rf',(hits,db,stream.display_bounds)))
                 hits,db=stream.flush()
-                if db is not None:self.messages.put(('rf',(hits,db)))
+                if db is not None:self.messages.put(('rf',(hits,db,stream.display_bounds)))
             finally:f.close()
             if proc and proc.poll() not in (0,None) and not self.rx_stop.is_set():raise RuntimeError('HackRF beendet. USB/Log prüfen.')
             if self.rx_stop.is_set():outcome=('stopped','Empfang gestoppt')
@@ -164,13 +195,77 @@ class App:
     def stop_rx(self):
         self.rx_stop.set()
         if self.rx_process and self.rx_process.poll() is None:self.rx_process.terminate()
-    def draw(self,db):
-        if not db:return
-        w=max(self.wave.winfo_width(),100);h=max(self.wave.winfo_height(),70)
-        self.wave.delete('signal')
-        points=[]
-        for i,v in enumerate(db):points.extend((10+i*(w-20)/max(len(db)-1,1),h-12-v/40*(h-35)))
-        if len(points)>3:self.wave.create_line(*points,fill=BLUE,width=2,tags='signal')
+    def toggle_rx_table(self):
+        if self.table_holder.winfo_manager():
+            self.table_holder.pack_forget();self.table_toggle.config(text='ID-Tabelle anzeigen')
+        else:
+            self.table_holder.pack(side='bottom',fill='x',pady=(6,0),before=self.wave.master);self.table_toggle.config(text='Diagramm groß')
+        self.root.after_idle(self.redraw_signal)
+    COLORS={1:'#6f42c1',2:'#0875c1',3:'#e56e12',4:'#1b8c5b',5:'#c52e50',6:'#77543a',7:'#748100',8:'#207a80',9:'#505aa6'}
+    def zoom_seconds(self):
+        return {'5 Sekunden':5,'1 Sekunde':1,'0,2 Sekunden':.2,'50 ms':.05,'10 ms':.01}.get(self.zoom.get())
+    def signal_window(self):
+        return self.history.window(self.zoom_seconds(),self.pan.get())
+    def change_zoom(self):
+        duration=self.zoom_seconds();a,b=self.history.bounds()
+        if self.focus_time is not None and duration and b-a>duration:
+            self.pan.set(max(0,min(100,100*(self.focus_time-duration/2-a)/(b-a-duration))))
+        self.redraw_signal()
+    def zoom_signal(self,event):
+        self.inspect_signal(event);self.zoom.set('50 ms');self.change_zoom()
+    def redraw_signal(self):
+        if not hasattr(self,'wave') or not hasattr(self,'signal_detail'):return
+        c=self.wave;w=max(c.winfo_width(),120);h=max(c.winfo_height(),100);c.delete('all')
+        a,b=self.signal_window()
+        if b<=a:
+            self.chart_geometry=(0,0,0,0)
+            c.create_text(w/2,h/2,text='Noch kein Signal · Live starten oder IQ-Datei laden',fill=MUTED,font=('Segoe UI',11,'bold'));return
+        ids=sorted(set(self.plan)|{i for i in self.counter.records if self.counter.row(i)[0]})
+        if not ids:ids=[i for i,v in self.ids.items() if v.get()] or [1,2,3]
+        if len(ids)>9:ids=sorted(set(self.plan)|{f[1] for f in self.counter.frames if a<=f[0]<=b})[:9] or ids[:9]
+        left=103;right=w-13;top=14;bottom=h-25
+        lanes=max(7,min(19,int((bottom-top)*.50/max(1,len(ids)))))
+        powerbottom=max(top+26,bottom-len(ids)*lanes-11)
+        plotwidth=max(1,int(right-left))
+        def x(t):return left+(t-a)/(b-a)*(right-left)
+        for v in (0,10,20,30,40):
+            y=powerbottom-v/40*(powerbottom-top)
+            c.create_line(left,y,right,y,fill='#dce8f1')
+            c.create_text(left-7,y,text=str(v),anchor='e',fill=MUTED,font=('Segoe UI',8))
+        c.create_text(4,top-5,text='dB rel.',anchor='nw',fill=MUTED,font=('Segoe UI',8))
+        for j in range(6):
+            t=a+(b-a)*j/5;xx=x(t);c.create_line(xx,top,xx,bottom,fill='#dfebf4')
+            c.create_text(xx,bottom+4,text=f'{t:.{4 if b-a<.08 else 3 if b-a<.8 else 2}f}s',anchor='n',fill=MUTED,font=('Segoe UI',8))
+        prev=None
+        for ix,v in enumerate(self.history.peaks(a,b,plotwidth)):
+            if v is None:continue
+            pp=(left+ix,powerbottom-max(0,min(40,v))/40*(powerbottom-top))
+            if prev is not None:
+                c.create_polygon(prev[0],powerbottom,*prev,*pp,pp[0],powerbottom,fill='#dceefc',outline='')
+                c.create_line(*prev,*pp,fill='#0866a9',width=2)
+            else:c.create_line(pp[0],powerbottom,*pp,fill='#0866a9',width=2)
+            prev=pp
+        for n,i in enumerate(ids):
+            yy=powerbottom+12+n*lanes
+            c.create_rectangle(left,yy-5,right,yy+max(4,lanes-6),fill='#eef5fb' if n%2==0 else '#f7fbff',outline='')
+            c.create_text(left-7,yy+2,text=f'ID {i} | {self.counter.row(i)[0]} D / {self.counter.row(i)[1]} T',anchor='e',font=('Segoe UI',8,'bold'),fill=color_for(i))
+        for t,i,event,rep in self.counter.frames:
+            if i not in ids or not a<=t<=b:continue
+            yy=powerbottom+12+ids.index(i)*lanes
+            xx=x(t);c.create_line(xx,yy-5,xx,yy+max(4,lanes-6),fill=color_for(i),width=4)
+            if rep==0:c.create_oval(xx-3,yy-2,xx+3,yy+4,fill=color_for(i),outline='white')
+        self.chart_geometry=(a,b,left,right)
+        self.signal_detail.set(f'{a:.3f}–{b:.3f} s · 50 µs Hüllkurve · D=Drücke / T=Telegramme · max. 120 s')
+    def inspect_signal(self,event):
+        if not hasattr(self,'chart_geometry'):return
+        a,b,left,right=self.chart_geometry
+        if not left<=event.x<=right or b<=a:return
+        t=a+(event.x-left)/(right-left)*(b-a);self.focus_time=t
+        frames=[f for f in self.counter.frames if abs(f[0]-t)<=max(.015,(b-a)*.02) and a<=f[0]<=b]
+        if frames:
+            f=min(frames,key=lambda q:abs(q[0]-t));self.focus_time=f[0]-.008
+            self.signal_detail.set(f'{f[0]:.4f} s · ID {f[1]} · Ereignis {f[2]} · Wiederholung {f[3]+1}/4 (Telegrammzeit)')
+        else:self.signal_detail.set(f'{t:.3f} s · kein CRC-geprüftes Telegramm an dieser Stelle')
     def export(self):
         path=filedialog.asksaveasfilename(defaultextension='.json',initialfile='Buzzer-Pruefbericht.json',filetypes=[('JSON','*.json')])
         if not path:return
@@ -189,7 +284,7 @@ class App:
             button.grid(row=0,column=col,sticky='ew',padx=(0,4) if col==0 else (4,0));self.step_buttons[chip]=button
         row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x',pady=(1,3))
         ttk.Label(row,text='Buzzer-ID:',style='Card.TLabel').pack(side='left')
-        idbox=ttk.Combobox(row,textvariable=self.id,values=list(range(1,10)),width=5,state='readonly');idbox.pack(side='left',padx=6)
+        idbox=ttk.Combobox(row,textvariable=self.id,values=list(range(1,256)),width=5,state='readonly');idbox.pack(side='left',padx=6)
         ttk.Label(row,text='Revision:',style='Card.TLabel').pack(side='left',padx=(8,0))
         revbox=ttk.Combobox(row,textvariable=self.revision,values=['B0.10','B0.11'],width=7,state='readonly');revbox.pack(side='left',padx=6)
         ttk.Label(row,text='COM-Port:',style='Card.TLabel').pack(side='left',padx=(8,0))
@@ -211,6 +306,7 @@ class App:
         self.tools_toggle=ttk.Button(self.program,text='Werkzeuge & Pfade anzeigen',command=self.toggle_tools)
         self.tools_toggle.pack(anchor='w',pady=(0,4))
         self.toolframe=ttk.Frame(self.program,style='Card.TFrame',padding=7)
+        ttk.Label(self.toolframe,text='Standard: programmlokaler Ordner „tools“.',style='Card.TLabel').pack(anchor='w')
         self.tools_vars={k:tk.StringVar(value=v) for k,v in self.tools.items()}
         for k in ('hackrf','pymcuprog','avrdude','avrdude_conf'):
             r=ttk.Frame(self.toolframe,style='Card.TFrame');r.pack(fill='x')
@@ -225,39 +321,71 @@ class App:
         else:
             self.toolframe.pack(fill='x',pady=(0,4),before=self.program_log);self.tools_toggle.config(text='Werkzeuge & Pfade ausblenden')
     def build_acceptance(self):
-        a=self.card(self.acceptance,'Abnahme pro physischem Buzzer')
-        row=ttk.Frame(a,style='Card.TFrame');row.pack(fill='x')
-        self.acc_id=tk.StringVar(value='2');self.acc_rev=tk.StringVar(value='B0.10')
-        ttk.Label(row,text='ID:',style='Card.TLabel').pack(side='left')
-        ttk.Combobox(row,textvariable=self.acc_id,values=list(range(1,10)),width=5,state='readonly').pack(side='left',padx=8)
-        ttk.Label(row,text='Revision:',style='Card.TLabel').pack(side='left',padx=(10,0))
-        ttk.Combobox(row,textvariable=self.acc_rev,values=['B0.10','B0.11'],width=9,state='readonly').pack(side='left',padx=8)
-        ttk.Label(a,text='Manuelle Messwerte nur eintragen, wenn tatsächlich gemessen. Keine automatische Hardwarefreigabe.',style='Card.TLabel',wraplength=1050).pack(anchor='w',pady=6)
-        self.measure={}
-        grid=ttk.Frame(a,style='Card.TFrame');grid.pack(fill='x')
-        for n,label in enumerate(('Akkuspannung (V)','U1-Versorgung (V)','TX3V3 (V)','Ruhestrom (µA)','max. Temperatur (°C)','Taster-/Sendezeit (ms)')):
-            v=tk.StringVar();self.measure[label]=v
-            ttk.Label(grid,text=label,width=24,style='Card.TLabel').grid(row=n//2,column=2*(n%2),sticky='w',pady=3)
-            ttk.Entry(grid,textvariable=v,width=14).grid(row=n//2,column=2*(n%2)+1,sticky='w',padx=(3,28))
-        check=self.card(self.acceptance,'Prüfschritte (Betrieb und Sicherheit)')
-        self.checks={}
-        grid=ttk.Frame(check,style='Card.TFrame');grid.pack(fill='x')
-        for n,label in enumerate(('Sichtprüfung und Antenne','U1 und U4 Rücklesung','Einzeltaster und Langdruck','Mehrere Buzzer gemeinsam','Hallenempfänger / korrekte ID','Akku nach längerer Ruhe','Kalibrierte HF-Messung')):
-            v=tk.StringVar(value='Offen');self.checks[label]=v
-            ttk.Label(grid,text=label,width=31,style='Card.TLabel').grid(row=n//2,column=2*(n%2),sticky='w',pady=3)
-            ttk.Combobox(grid,textvariable=v,values=['Offen','Bestanden','Nicht bestanden'],width=15,state='readonly').grid(row=n//2,column=2*(n%2)+1,sticky='w',padx=(3,18))
-        self.acc_note=tk.Text(self.acceptance,height=3,bg=WHITE,fg=DARK,wrap='word',font=('Segoe UI',10));self.acc_note.pack(fill='x',pady=4)
-        row=ttk.Frame(self.acceptance);row.pack(fill='x')
-        ttk.Button(row,text='Abnahmeprotokoll speichern',style='Blue.TButton',command=self.save_acceptance).pack(side='left',padx=4)
+        top=self.card(self.acceptance,'Abnahme · automatisch aus gespeicherten Prüfdaten')
+        row=ttk.Frame(top,style='Card.TFrame');row.pack(fill='x')
+        self.acc_id=self.id;self.acc_rev=self.revision
+        ttk.Label(row,text='Buzzer-ID:',style='Card.TLabel').pack(side='left')
+        i=ttk.Combobox(row,textvariable=self.acc_id,values=list(range(1,256)),width=5,state='readonly');i.pack(side='left',padx=6)
+        ttk.Label(row,text='Revision:',style='Card.TLabel').pack(side='left',padx=(8,0))
+        v=ttk.Combobox(row,textvariable=self.acc_rev,values=['B0.10','B0.11'],width=7,state='readonly');v.pack(side='left',padx=6)
+        self.acceptance_selectors=(i,v)
+        for box in (i,v):box.bind('<<ComboboxSelected>>',lambda _:(self.reset_program_confirmation(),self.refresh_acceptance()))
+        ttk.Button(row,text='Nachweise aktualisieren',command=self.refresh_acceptance).pack(side='right')
+        self.acc_status=tk.StringVar()
+        ttk.Label(top,textvariable=self.acc_status,style='Card.TLabel',foreground=BLUE,font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(5,0))
+        cards=ttk.Frame(self.acceptance);cards.pack(fill='x',pady=(0,8))
+        self.evidence_widgets={}
+        for col,key,title in ((0,'U1','UPDI · U1'),(1,'U4','DIAMEX · U4'),(2,'RF','Funkprüfung')):
+            cards.columnconfigure(col,weight=1,uniform='ev')
+            card=tk.Frame(cards,bg=WHITE,highlightbackground='#d7e5ef',highlightthickness=1,padx=10,pady=8)
+            card.grid(row=0,column=col,sticky='nsew',padx=(0,5) if col!=2 else (0,0))
+            tk.Label(card,text=title,bg=WHITE,fg=DARK,font=('Segoe UI',13,'bold'),anchor='w').pack(fill='x')
+            badge=tk.Label(card,text='OFFEN',font=('Segoe UI',13,'bold'),anchor='w',pady=6,padx=7)
+            badge.pack(fill='x',pady=4)
+            detail=tk.Label(card,text='',bg=WHITE,fg=MUTED,font=('Segoe UI',10),wraplength=230,justify='left',anchor='nw')
+            detail.pack(fill='both',expand=True)
+            self.evidence_widgets[key]=(badge,detail)
+        body=ttk.Frame(self.acceptance,style='Card.TFrame',padding=7);body.pack(fill='both',expand=True)
+        self.acc_capture=tk.StringVar(value='Noch keine Aufnahme')
+        ttk.Label(body,textvariable=self.acc_capture,style='Card.TLabel',wraplength=730,font=('Segoe UI',10)).pack(anchor='w',pady=(0,2))
+        self.acc_metrics=tk.StringVar(value='0 Drücke   |   0 Telegramme   |   0 vollständig')
+        ttk.Label(body,textvariable=self.acc_metrics,style='Card.TLabel',foreground=BLUE,font=('Segoe UI',13,'bold')).pack(anchor='w')
+        ttk.Label(body,text='Nicht automatisch prüfbar: Spannung, Strom, Temperatur, Hallenempfänger, Reichweite und physische Zeitgenauigkeit.',wraplength=730,style='Card.TLabel',font=('Segoe UI',8)).pack(anchor='w',pady=(2,0))
+        row=ttk.Frame(self.acceptance);row.pack(side='bottom',fill='x',pady=(5,0),before=cards)
+        self.acc_save=ttk.Button(row,text='PDF & JSON automatisch speichern',style='Blue.TButton',command=self.save_acceptance);self.acc_save.pack(side='left',padx=4)
         ttk.Button(row,text='Bisherige Protokolle öffnen',command=lambda:self.open_local(ROOT/'protokolle')).pack(side='left',padx=4)
+        self.last_pdf=None
+        self.pdf_open=ttk.Button(row,text='Letztes PDF öffnen',state='disabled',command=lambda:self.open_project_file(self.last_pdf));self.pdf_open.pack(side='left',padx=4)
+        self.refresh_acceptance()
+    def refresh_acceptance(self):
+        if not hasattr(self,'evidence_widgets'):return
+        i=int(self.acc_id.get());rev=self.acc_rev.get()
+        self.current_evidence=evidence(ROOT,i,rev,self.rx_session,self.plan,self.counter)
+        colors={'BELEGT':('#e2f5e9','#176b44'),'OFFEN':('#eef3f8','#50657d'),'ABWEICHUNG':('#fff0e2','#b45309'),'BEOBACHTET':('#e2effd','#0962a0')}
+        for key,(badge,detail) in self.evidence_widgets.items():
+            r=self.current_evidence[key];bg,fg=colors[r['status']]
+            badge.config(text=r['status'],bg=bg,fg=fg);detail.config(text=r['detail'])
+        n=sum(self.current_evidence[k]['status']=='BELEGT' for k in ('U1','U4','RF'))
+        self.acc_status.set(f'{n}/3 dokumentierte Nachweisbereiche · keine automatische Betriebsfreigabe')
+        cap=self.rx_session or {}
+        state={'complete':'vollständig ausgewertet','stopped':'gestoppt','running':'läuft','failed':'fehlgeschlagen'}.get(cap.get('state'),'keine Sitzung')
+        self.acc_capture.set(f"Quelle: {cap.get('source') or cap.get('mode') or 'keine'}   |   Status: {state}")
+        f=self.current_evidence['RF']
+        self.acc_metrics.set(f"{f['events']} Drücke   |   {f['frames']} CRC-Telegramme   |   {f['complete_events']} mit 4/4")
     def save_acceptance(self):
+        self.refresh_acceptance()
         r={'created':datetime.datetime.now().isoformat(),'id':int(self.acc_id.get()),'revision':self.acc_rev.get(),
-           'manual_measurements':{k:v.get().strip() for k,v in self.measure.items()},'manual_checks':{k:v.get() for k,v in self.checks.items()},
-           'comment':self.acc_note.get('1.0','end').strip(),'live_rx':self.counter.summary(),'automatic_release':False}
+           'automatic_evidence':self.current_evidence,'live_capture':self.rx_session,'live_rx':self.counter.summary(),'automatic_release':False}
         folder=ROOT/'protokolle';folder.mkdir(exist_ok=True)
         p=folder/f"Abnahme-ID{r['id']:02d}-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.json"
         p.write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding='utf8')
-        self.status.set('Abnahmeprotokoll lokal gespeichert: '+p.name)
+        pdf=p.with_suffix('.pdf')
+        try:make_report(pdf,r,self.history,self.counter.frames,ROOT/'Buzzer-Logo.png')
+        except Exception as e:
+            self.status.set('JSON gespeichert; PDF konnte nicht erzeugt werden.')
+            messagebox.showerror('PDF',str(e));return
+        self.last_pdf=pdf;self.pdf_open.config(state='normal')
+        self.status.set('PDF und JSON gespeichert: '+pdf.name)
     def choose_tool(self,k):
         p=filedialog.askopenfilename()
         if p:self.tools_vars[k].set(p)
@@ -292,13 +420,18 @@ class App:
         if not port:return messagebox.showwarning('USB','Kein passender COM-Port ausgewählt.')
         overwrite=self.overwrite.get()
         if mode=='program':
+            if chip=='U4' and i>9 and not messagebox.askyesno('Erweiterte Sender-ID',f'ID {i} nutzt N9-Funkslot {(i-1)%9+1}. Höchstens neun unterschiedliche Slots je Gruppe; IDs mit gleichem Slot können kollidieren. Erweiterte ID noch nicht am realen Hallenempfänger geprüft. Fortsetzen?'):return
             if not messagebox.askyesno('Programmieren',f'Buzzer {i} / {revision} / {chip} an {port} schreiben? Sicherung vorab, danach unabhängiger Rücklesetest.'+('\nAbweichende vorhandene Firmware darf überschrieben werden.' if overwrite else '')):return
         tools={k:v.get() for k,v in self.tools_vars.items()}
         self.program_active=True;self.rx_state(False);self.safe.set(False);self.overwrite.set(False);self.status.set(f'Buzzer {i} / {chip}: {mode}')
         def work():
             try:
                 r=programmer.operate(i,chip,port,tools,mode,overwrite,lambda s:self.messages.put(('log',s)),revision=revision)
-                self.messages.put(('program_end','Vollständig verifiziert' if r['verified'] else 'Abweichung festgestellt; keine Abnahme'))
+                identity=r.get('detected_id')
+                if chip=='U4' and mode=='verify' and identity is not None:
+                    self.messages.put(('program_identity',identity))
+                detail=(f'DIAMEX-ID {identity} erkannt · ' if identity is not None else 'DIAMEX-ID unbekannt · ' if chip=='U4' else '')
+                self.messages.put(('program_end',detail+('Vollständig verifiziert' if r['verified'] else 'Abweichung festgestellt; keine Abnahme')))
             except Exception as e:self.messages.put(('program_end','Gestoppt: '+str(e)))
         threading.Thread(target=work,daemon=True).start()
     def build_project(self):
@@ -328,20 +461,24 @@ class App:
     def open_local(self,p):
         p.mkdir(exist_ok=True);os.startfile(p)
     def poll(self):
+        changed=False
         try:
             while True:
                 k,v=self.messages.get_nowait()
-                if k=='rf':self.counter.add(v[0]);self.refresh();self.draw(v[1])
+                if k=='rf':
+                    self.counter.add(v[0]);self.history.add(*v[2],v[1]);changed=True
                 elif k=='rx_end':
                     state,status=v
                     if self.rx_session:
                         self.rx_session.update(state=state,finished=datetime.datetime.now().isoformat())
-                    self.rx_state(False);self.status.set(status);self.refresh()
+                    self.rx_state(False);self.status.set(status);self.refresh();self.refresh_acceptance()
                 elif k=='log':
                     self.program_log.insert('end',str(v).rstrip()+'\n');self.program_log.see('end')
+                elif k=='program_identity':self.id.set(str(v));self.reset_program_confirmation()
                 elif k=='program_end':
-                    self.program_active=False;self.rx_state(False);self.status.set(v);self.program_log.insert('end',v+'\n');self.program_log.see('end')
+                    self.program_active=False;self.rx_state(False);self.status.set(v);self.program_log.insert('end',v+'\n');self.program_log.see('end');self.refresh_acceptance()
         except queue.Empty:pass
+        if changed:self.refresh();self.redraw_signal()
         self.poll_job=self.root.after(70,self.poll)
     def close(self):
         if self.program_active:return messagebox.showwarning('Programmierung','Während eines Programmierlaufs nicht schließen.')

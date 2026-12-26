@@ -23,13 +23,13 @@ def _frames(env,thr,gap,base):
         code=dec.feed(duration)
         if code and dec.last_packet is not None and dec.last_event:
             p=dec.last_packet
-            if len(p)==9 and 1<=p[2]<=9 and p[4]<4:
+            if len(p)==9 and 1<=p[2]<=255 and p[4]<4:
                 yield ((base+int(change[i]))*BIN_US/1e6,int(p[2]),int(p[3]),int(p[4]))
 class Stream:
     """Process bounded rolling windows; overlap dedupe and CRC gating."""
     def __init__(self):
         self.tail=np.array([],np.float32);self.remainder=b'';self.sample_bins=0
-        self.pending=[];self.pending_len=0;self.recent=collections.deque();self.noise=1.0
+        self.pending=[];self.pending_len=0;self.recent=collections.deque();self.noise=1.0;self.display_bounds=(0.,0.)
     def push(self,raw):
         raw=self.remainder+raw;n=len(raw)//(2*BLOCK)*(2*BLOCK)
         self.remainder=raw[n:]
@@ -58,13 +58,16 @@ class Stream:
         for t,ident,event,repeat in found:
             if any((ident,event,repeat)==v[1:] and abs(t-v[0])<0.015 for v in self.recent):continue
             self.recent.append((t,ident,event,repeat));out.append((t,ident,event,repeat))
-        # Display-only last 0.5 s, max over pixel bins relative to noise.
-        take=new[:len(new)//500*500]
-        db=np.clip(10*np.log10(np.maximum(take.reshape(500,-1).max(axis=1),1)/floor),0,40) if len(take) else np.array([])
-        return out,db.tolist()
+        # Display-only: 50 us peak envelope, not RF phase or calibrated dBm.
+        # Ten 5-us envelope bins per display bin retain short data pulses.
+        take=new[:len(new)//10*10]
+        start=(self.sample_bins-len(new))*BIN_US/1e6
+        self.display_bounds=(start,start+len(take)*BIN_US/1e6)
+        db=np.clip(10*np.log10(np.maximum(take.reshape(-1,10).max(axis=1),1)/floor),0,40).astype(np.float32) if len(take) else np.array([],np.float32)
+        return out,db
 class Counters:
     def __init__(self):
-        self.records={i:[] for i in range(1,10)}
+        self.records={i:[] for i in range(1,256)}
         self.frames=[]
     def add(self,frames):
         for t,i,event,rep in frames:
