@@ -37,3 +37,15 @@ def color_for(i):
     if i in BASE_COLORS:return BASE_COLORS[i]
     r,g,b=colorsys.hsv_to_rgb(((i*0.61803398875)%1),.78,.65)
     return '#%02x%02x%02x'%(int(r*255),int(g*255),int(b*255))
+
+
+def lane_groups(ids, limit=9):
+    """Keep every valid sender ID visible via deterministic groups."""
+    if limit < 1: raise ValueError('lane limit must be positive')
+    ordered=sorted({i for i in ids if type(i) is int and 1<=i<=255})
+    return [ordered[j:j+limit] for j in range(0,len(ordered),limit)] or [[]]
+
+def lane_page(ids,index,limit=9):
+    groups=lane_groups(ids,limit)
+    index=max(0,min(int(index),len(groups)-1))
+    return groups[index],index,len(groups)

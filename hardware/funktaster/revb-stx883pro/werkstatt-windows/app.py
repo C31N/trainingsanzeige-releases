@@ -9,9 +9,10 @@ from tkinter import ttk,messagebox,filedialog
 from pathlib import Path
 import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys
 import rf,programmer
-from signal_history import SignalHistory,color_for
+from signal_history import SignalHistory,color_for,lane_page
 from acceptance_report import make_report
 from evidence import evidence
+from verguss_panel import VergussPanel
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 BLUE='#0077c7'; DARK='#102b49'; BG='#eaf3fa'; WHITE='#ffffff'; GREEN='#198851'; MUTED='#50657d'
 class App:
@@ -53,6 +54,7 @@ class App:
         self.notebook=ttk.Notebook(root);self.notebook.pack(fill='both',expand=True,padx=15,pady=(10,5))
         self.rx=ttk.Frame(self.notebook,padding=10);self.program=ttk.Frame(self.notebook,padding=10);self.project=ttk.Frame(self.notebook,padding=10);self.acceptance=ttk.Frame(self.notebook,padding=10)
         self.notebook.add(self.rx,text='Funkprüfung');self.notebook.add(self.program,text='Programmierung');self.notebook.add(self.project,text='Platinen & Teile');self.notebook.add(self.acceptance,text='Abnahme & Protokolle')
+        self.verguss_tab=ttk.Frame(self.notebook,padding=10);self.notebook.add(self.verguss_tab,text='Vergussvergleich');self.verguss=VergussPanel(self.verguss_tab,self.root)
         self.build_rx();self.build_program();self.build_project();self.build_acceptance();self.notebook.bind('<<NotebookTabChanged>>',lambda _:self.refresh_acceptance() if self.notebook.select()==str(self.acceptance) else None);self.poll_job=self.root.after(70,self.poll)
     def card(self,parent,title):
         box=ttk.Frame(parent,style='Card.TFrame',padding=13);box.pack(fill='x',pady=(0,8))
@@ -87,7 +89,7 @@ class App:
         graph=ttk.Frame(self.rx,style='Card.TFrame',padding=8);graph.pack(fill='both',expand=True)
         row=ttk.Frame(graph,style='Card.TFrame');row.pack(fill='x')
         ttk.Label(row,text='Signalverlauf & Sender-Spuren',style='Heading.TLabel').pack(side='left')
-        self.zoom=tk.StringVar(value='Gesamt');self.pan=tk.DoubleVar(value=100);self.focus_time=None
+        self.zoom=tk.StringVar(value='Gesamt');self.pan=tk.DoubleVar(value=100);self.focus_time=None;self.lane_page=0
         z=ttk.Combobox(row,textvariable=self.zoom,values=['Gesamt','5 Sekunden','1 Sekunde','0,2 Sekunden','50 ms','10 ms'],width=13,state='readonly');z.pack(side='right',padx=4)
         z.bind('<<ComboboxSelected>>',lambda _:self.change_zoom())
         self.table_toggle=ttk.Button(row,text='ID-Tabelle anzeigen',command=self.toggle_rx_table);self.table_toggle.pack(side='right',padx=4)
@@ -100,6 +102,10 @@ class App:
         ttk.Label(row,text='Anfang',style='Card.TLabel').pack(side='left')
         ttk.Scale(row,from_=0,to=100,variable=self.pan,command=lambda _:self.redraw_signal()).pack(side='left',fill='x',expand=True,padx=6)
         ttk.Label(row,text='Ende',style='Card.TLabel').pack(side='left')
+        self.lane_page_label=tk.StringVar(value='Spuren 1/1')
+        self.lane_prev=ttk.Button(row,text='<',width=3,command=lambda:self.change_lane_page(-1),state='disabled');self.lane_prev.pack(side='left',padx=(8,2))
+        ttk.Label(row,textvariable=self.lane_page_label,style='Card.TLabel').pack(side='left')
+        self.lane_next=ttk.Button(row,text='>',width=3,command=lambda:self.change_lane_page(1),state='disabled');self.lane_next.pack(side='left',padx=(2,0))
         self.signal_detail=tk.StringVar(value='Relative Leistung · farbige CRC-Telegramme je ID · keine Kontaktzeitmessung')
         ttk.Label(graph,textvariable=self.signal_detail,style='Card.TLabel',font=('Segoe UI',9)).pack(anchor='w')
     def new_plan(self):
@@ -109,7 +115,7 @@ class App:
         self.plan={i:n for i,v in self.ids.items() if v.get()}
         if self.extra_id.get()!='—':self.plan[int(self.extra_id.get())]=n
         if not self.plan:return messagebox.showwarning('Prüfplan','Mindestens eine ID auswählen.')
-        self.counter=rf.Counters();self.rx_session=None;self.history.clear();self.redraw_signal();self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
+        self.counter=rf.Counters();self.rx_session=None;self.history.clear();self.lane_page=0;self.redraw_signal();self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
     def refresh(self):
         visible=set(range(1,10))|set(self.plan)|{i for i in self.counter.records if self.counter.row(i)[0]}
         for item in self.table.get_children():
@@ -137,7 +143,7 @@ class App:
         # A previous PASS must never count toward a new capture or file.
         self.counter=rf.Counters()
         if hasattr(self,'history'):
-            self.history.clear();self.focus_time=None;self.pan.set(100);self.redraw_signal()
+            self.history.clear();self.focus_time=None;self.lane_page=0;self.pan.set(100);self.redraw_signal()
         self.rx_session={'mode':mode,'source':name,'started':datetime.datetime.now().isoformat(),
                          'state':'running','finished':None}
         self.refresh()
@@ -213,16 +219,25 @@ class App:
         self.redraw_signal()
     def zoom_signal(self,event):
         self.inspect_signal(event);self.zoom.set('50 ms');self.change_zoom()
+    def change_lane_page(self,step):
+        self.lane_page=max(0,self.lane_page+step);self.redraw_signal()
+    def set_lane_page_status(self,index,total):
+        self.lane_page=index;self.lane_page_label.set(f'Spuren {index+1}/{total}')
+        self.lane_prev.configure(state='normal' if index>0 else 'disabled')
+        self.lane_next.configure(state='normal' if index+1<total else 'disabled')
     def redraw_signal(self):
         if not hasattr(self,'wave') or not hasattr(self,'signal_detail'):return
         c=self.wave;w=max(c.winfo_width(),120);h=max(c.winfo_height(),100);c.delete('all')
         a,b=self.signal_window()
         if b<=a:
             self.chart_geometry=(0,0,0,0)
+            self.set_lane_page_status(0,1)
             c.create_text(w/2,h/2,text='Noch kein Signal · Live starten oder IQ-Datei laden',fill=MUTED,font=('Segoe UI',11,'bold'));return
         ids=sorted(set(self.plan)|{i for i in self.counter.records if self.counter.row(i)[0]})
         if not ids:ids=[i for i,v in self.ids.items() if v.get()] or [1,2,3]
-        if len(ids)>9:ids=sorted(set(self.plan)|{f[1] for f in self.counter.frames if a<=f[0]<=b})[:9] or ids[:9]
+        if len(ids)>9:ids=sorted(set(self.plan)|{f[1] for f in self.counter.frames if a<=f[0]<=b}) or ids
+        ids,page,total=lane_page(ids,self.lane_page)
+        self.set_lane_page_status(page,total)
         left=103;right=w-13;top=14;bottom=h-25
         lanes=max(7,min(19,int((bottom-top)*.50/max(1,len(ids)))))
         powerbottom=max(top+26,bottom-len(ids)*lanes-11)
@@ -238,7 +253,9 @@ class App:
             c.create_text(xx,bottom+4,text=f'{t:.{4 if b-a<.08 else 3 if b-a<.8 else 2}f}s',anchor='n',fill=MUTED,font=('Segoe UI',8))
         prev=None
         for ix,v in enumerate(self.history.peaks(a,b,plotwidth)):
-            if v is None:continue
+            if v is None:
+                prev=None
+                continue
             pp=(left+ix,powerbottom-max(0,min(40,v))/40*(powerbottom-top))
             if prev is not None:
                 c.create_polygon(prev[0],powerbottom,*prev,*pp,pp[0],powerbottom,fill='#dceefc',outline='')
@@ -481,9 +498,27 @@ class App:
         if changed:self.refresh();self.redraw_signal()
         self.poll_job=self.root.after(70,self.poll)
     def close(self):
+        if self.verguss.busy:return messagebox.showwarning('Vergussvergleich','Bitte laufende IQ-Auswertung abwarten.')
         if self.program_active:return messagebox.showwarning('Programmierung','Während eines Programmierlaufs nicht schließen.')
         self.stop_rx()
         self.root.after_cancel(self.poll_job)
         self.root.destroy()
 if __name__=='__main__':
-    root=tk.Tk();App(root);root.mainloop()
+    if len(sys.argv)==4 and sys.argv[1]=='--selftest-verguss':
+        # Packaged acceptance only: existing capture, never connect to device.
+        import time
+        root=tk.Tk();root.withdraw();app=App(root);panel=app.verguss
+        panel.before.set(sys.argv[2]);panel.ident.set('2')
+        panel.run_button.invoke()
+        end=time.monotonic()+60
+        while panel.busy and time.monotonic()<end:
+            root.update();time.sleep(.03)
+        assert not panel.busy and panel.result is not None
+        before=panel.result['before']
+        assert before['decoded_presses']==3 and before['complete_presses']==3 and abs(before['clip_max']-.29525)<1e-8
+        assert panel.result['change_db'] is None and not panel.result['valid_for_comparison']
+        with open(sys.argv[3],'x',encoding='utf-8') as proof:
+            json.dump({'testonly':True,'tabs':len(app.notebook.tabs()),'capture_sha256':before['sha256'],'decoded':before['decoded_presses'],'clipping':before['clip_max'],'no_db_claim':True},proof,indent=2)
+        app.close()
+    else:
+        root=tk.Tk();App(root);root.mainloop()

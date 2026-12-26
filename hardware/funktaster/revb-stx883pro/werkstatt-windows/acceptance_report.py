@@ -5,18 +5,21 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet,ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,Image,KeepTogether
-from reportlab.graphics.shapes import Drawing,Line,Rect,String,PolyLine
-from signal_history import color_for
+from reportlab.graphics.shapes import Drawing,Line,Rect,String,PolyLine,Circle
+from signal_history import color_for,lane_groups
 BLUE='#076caa';DARK='#102b49';GRAY='#eaf3fa';MUTED='#50657d'
 COLORS={1:'#6f42c1',2:'#0875c1',3:'#e56e12',4:'#1b8c5b',5:'#c52e50',6:'#77543a',7:'#748100',8:'#207a80',9:'#505aa6'}
-def chart(history,frames):
+def chart(history,frames,ids=None):
     w,h=495,205
     d=Drawing(w,h);d.add(Rect(0,0,w,h,fillColor=colors.HexColor('#f7fbff'),strokeColor=colors.HexColor('#d7e5ef')))
     a,b=history.bounds()
     if b<=a:
         d.add(String(w/2,h/2,'Keine Funkaufnahme in dieser Sitzung vorhanden.',textAnchor='middle',fontName='Helvetica',fontSize=9,fillColor=colors.HexColor(MUTED)))
         return d
-    ids=sorted({int(f[1]) for f in frames if a<=f[0]<=b and 1<=f[1]<=255})[:9]
+    if ids is None:
+        groups=lane_groups(int(f[1]) for f in frames if a<=f[0]<=b and 1<=f[1]<=255)
+        if len(groups)>1:raise ValueError('Use chart_groups for more than nine sender IDs')
+        ids=groups[0]
     x0=42;x1=w-13;top=h-14;bottom=22;lane=10
     base=bottom+len(ids)*lane+12
     def x(t):return x0+(t-a)/(b-a)*(x1-x0)
@@ -32,6 +35,7 @@ def chart(history,frames):
     pts=[]
     def flush():
         if len(pts)>=4:d.add(PolyLine(pts.copy(),strokeColor=colors.HexColor(BLUE),strokeWidth=.75))
+        elif len(pts)==2:d.add(Circle(pts[0],pts[1],1,fillColor=colors.HexColor(BLUE),strokeColor=None))
         pts.clear()
     for i,v in enumerate(history.peaks(a,b,int(x1-x0))):
         if v is None:flush();continue
@@ -46,6 +50,10 @@ def chart(history,frames):
         yy=base-11-ids.index(i)*lane;xx=x(t)
         d.add(Line(xx,yy-3,xx,yy+4,strokeColor=colors.HexColor(color_for(i)),strokeWidth=1.5))
     return d
+def chart_groups(history,frames):
+    a,b=history.bounds()
+    groups=lane_groups(int(f[1]) for f in frames if a<=f[0]<=b and 1<=f[1]<=255)
+    return [(ids,chart(history,frames,ids)) for ids in groups]
 def make_report(output,result,history,frames,logo):
     output=Path(output)
     doc=SimpleDocTemplate(str(output),pagesize=A4,leftMargin=40,rightMargin=40,topMargin=35,bottomMargin=38,title='Buzzer-Abnahmeprotokoll')
@@ -80,7 +88,10 @@ def make_report(output,result,history,frames,logo):
     summary=result.get('live_rx',{});observed=[(i,x) for i,x in summary.items() if x.get('events')]
     if observed:
         story.append(table([[p('ID'),p('Drücke'),p('Telegramme'),p('Vollständig 4/4')]]+[[p(i),p(d['events']),p(f"{d['frames']}/{d['expected_frames']}"),p(d['complete_events'])] for i,d in observed],[60,100,150,185]))
-    story.append(KeepTogether([chart(history,frames),p('Pegel relativ zum Rauschboden. Farbspuren: CRC-geprüfte Telegramme pro ID. Max. 120 s Verlauf. Keine kalibrierte HF-Leistungs- oder Kontaktzeitmessung.','BSmall')]))
+    groups=chart_groups(history,frames)
+    for index,(ids,drawing) in enumerate(groups,1):
+        title=f'Sender-Spuren {index}/{len(groups)}' if len(groups)>1 else 'Sender-Spuren'
+        story.append(KeepTogether([p(title,'BSection'),drawing,p('Pegel relativ zum Rauschboden. Farbspuren: CRC-geprüfte Telegramme pro ID. Max. 120 s Verlauf. Keine kalibrierte HF-Leistungs- oder Kontaktzeitmessung.','BSmall')]))
     story.extend([p('NACHWEISGRENZEN','BSection'),p('Die Auswertung gilt für die ausgewählte ID und gespeicherte Prüfsitzung. Eine reale Hallenabnahme bleibt separat erforderlich.'),Spacer(1,5)])
     def footer(c,doc):
         c.setStrokeColor(colors.HexColor('#d7e5ef'));c.line(40,30,555,30)

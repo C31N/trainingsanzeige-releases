@@ -54,3 +54,10 @@ Die Ansicht füllt sich automatisch aus tatsächlich vorliegenden Programmier-R�
 `venv\Scripts\python.exe -B live_smoke.py` (nur explizit ausführen, wenn der eigene HackRF angeschlossen ist; drei Sekunden reine RX-Probe, keine automatische Ausführung).
 
 Die nachgewiesenen Programmierläufe Buzzer 2/3 wurden vor Erstellung der Werkstatt mit den gleichen Originalwerkzeugen durchgeführt; der neue Programmier-Workflow ist mit simuliertem Gerät geprüft und muss an der nächsten realen Platine als vollständiger GUI-Workflow abgenommen werden.
+
+## Vergussvergleich (Testkandidat)
+Der zusätzliche Reiter nutzt vorhandene IQ-Dateien und eine ausgefüllte Aufbau-JSON; keinerlei neue Geräteaktion. Eine unvollständige oder übersteuerte Aufnahme erhält keine Dämpfungsaussage. Das Ergebnis ist nur eine relative Empfangsmessung. Siehe README-Vergussvergleich.md und SETUP-VORLAGE.json.
+
+Die Signalansicht besitzt eine Spurauswahl für mehr als neun aktive IDs; Pfeile neben dem Zeitregler wechseln die Spurgruppe ohne Verlust von Messdaten. Fehlende Hüllkurvenwerte werden nicht überbrückt. Das Abnahme-PDF enthält bei mehr als neun beobachteten IDs sämtliche Sendergruppen mit identischem Zeitfenster; einzelne isolierte Werte werden sichtbar dargestellt.
+
+Die zusätzlichen Hosttests `tests/test_signal_lanes.py` verwenden für die PDF-Textprüfung auch das Testwerkzeug PyMuPDF. Es wird nicht von der Windows-Anwendung zur Laufzeit benötigt.
