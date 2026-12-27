@@ -10,7 +10,7 @@ from pathlib import Path
 import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys
 import rf,programmer
 from signal_history import SignalHistory,color_for,lane_page
-from acceptance_report import make_report
+from acceptance_report import make_report,write_json_report
 from evidence import evidence,slot_plan,slot_summary
 from verguss_panel import VergussPanel
 from collision_panel import CollisionPanel
@@ -428,10 +428,15 @@ class App:
         self.refresh_acceptance()
         r={'created':datetime.datetime.now().isoformat(),'id':int(self.acc_id.get()),'revision':self.acc_rev.get(),
            'automatic_evidence':self.current_evidence,'live_capture':self.rx_session,'live_rx':self.counter.summary(),'automatic_release':False}
-        folder=ROOT/'protokolle';folder.mkdir(exist_ok=True)
-        p=folder/f"Abnahme-ID{r['id']:02d}-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.json"
-        p.write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding='utf8')
-        pdf=p.with_suffix('.pdf')
+        try:
+            folder=ROOT/'protokolle';folder.mkdir(exist_ok=True)
+            p=folder/f"Abnahme-ID{r['id']:02d}-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.json"
+            pdf=p.with_suffix('.pdf')
+            if pdf.exists() or pdf.is_symlink():raise FileExistsError(f'Protokoll existiert bereits: {pdf.name}')
+            write_json_report(p,r)
+        except Exception as e:
+            self.status.set('Protokoll nicht gespeichert; vorhandene Dateien unveraendert.')
+            messagebox.showerror('Protokoll',str(e));return
         try:make_report(pdf,r,self.history,self.counter.frames,ROOT/'Buzzer-Logo.png')
         except Exception as e:
             self.status.set('JSON gespeichert; PDF konnte nicht erzeugt werden.')

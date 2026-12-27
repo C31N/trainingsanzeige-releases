@@ -1,6 +1,7 @@
 """Printable PDF for a manual Buzzer acceptance; it never grants release."""
 from html import escape
 from pathlib import Path
+import json,os,tempfile
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet,ParagraphStyle
@@ -55,7 +56,34 @@ def chart_groups(history,frames):
     a,b=history.bounds()
     groups=lane_groups(int(f[1]) for f in frames if a<=f[0]<=b and 1<=f[1]<=255)
     return [(ids,chart(history,frames,ids)) for ids in groups]
+def _publish_new_report(output,writer):
+    """Render into an owned sibling file; publish only a complete new report."""
+    output=Path(output)
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f'Protokoll existiert bereits: {output.name}')
+    fd,name=tempfile.mkstemp(prefix='.abnahme-',suffix='.tmp',dir=output.parent)
+    os.close(fd)
+    staged=Path(name)
+    try:
+        writer(staged)
+        # Windows rename refuses an existing destination, including a file
+        # that appeared during rendering. On POSIX a hard link gives the
+        # same atomic no-clobber publication in the very same directory.
+        if os.name=='nt':
+            os.rename(staged,output)
+        else:
+            os.link(staged,output)
+        return output
+    finally:
+        staged.unlink(missing_ok=True)
+
+def write_json_report(output,result):
+    return _publish_new_report(output,lambda staged:staged.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8'))
+
 def make_report(output,result,history,frames,logo):
+    return _publish_new_report(output,lambda staged:_render_report(staged,result,history,frames,logo))
+
+def _render_report(output,result,history,frames,logo):
     output=Path(output)
     doc=SimpleDocTemplate(str(output),pagesize=A4,leftMargin=40,rightMargin=40,topMargin=35,bottomMargin=38,title='Buzzer-Abnahmeprotokoll')
     st=getSampleStyleSheet()

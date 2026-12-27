@@ -73,3 +73,12 @@ Die Funkprüfung unterscheidet erkannte Drücke und vollständige Wiederholungsg
 
 ### Zeitfensterdiagnose (nur lokale IQ-Daten)
 Im neuen Reiter **Zeitfenster** je Sender eine Einzel-IQ-Aufnahme mit mindestens drei vollständigen Ereignissen (vier CRC-bestätigte Wiederholungen) und eine gemeinsame Aufnahme auswählen. IDs werden aus der Aufzeichnung erkannt; keine manuelle ID-Eingabe, kein Funkbetrieb und keine Programmierung in diesem Reiter. Die Anzeige zeichnet für jede fehlende Wiederholung ein aus gemessenen Wiederholungsabständen abgeleitetes **erwartetes** Zeitfenster (gestrichelt) und die zeitlich benachbarten CRC-bestätigten Pakete der anderen Sender. Eine zeitliche Überschneidung bedeutet nur einen Kollisionshinweis, keine CRC-Bestätigung oder Senderidentifikation des fehlenden Pakets. Zeitfenster verwenden eine nominale Paketdauer von 25 ms (24 ms konservatives Modell) und ±2 ms Ankertoleranz; genaue individuelle Dauer wird nicht gemessen. Nicht ausreichend belegte oder uneindeutige Referenzen werden abgelehnt oder als ungeklärt ausgewiesen. Vollständig unbekannte Drücke sind nicht rekonstruierbar. Der JSON-Modellnachweis enthält die Prüfsummen ausgewählter Quellen und alle Ergebnisfenster, überschreibt keinen vorhandenen Bericht. Keine Änderung der eigentlichen Funkabnahme, des Sendecodes oder der Firmware. Während eines Hardwarelaufs und einer anderen IQ-Auswertung ist diese Funktion gesperrt.
+
+### Abnahmeprotokolle: unvollstaendige Datei verhindern
+
+JSON und PDF werden einzeln im Protokollordner vorlaeufig geschrieben und
+erst nach erfolgreicher Fertigstellung unter dem endgueltigen Namen
+veroeffentlicht. Eine vorhandene Protokolldatei wird nicht ueberschrieben.
+Schlaegt JSON fehl, wird keine PDF-Erzeugung begonnen. Schlaegt nur die
+PDF-Erzeugung fehl, bleibt das erfolgreiche JSON erhalten; ein unvollstaendiges
+PDF wird nicht als fertiges Protokoll angeboten. Keine automatische Freigabe.
