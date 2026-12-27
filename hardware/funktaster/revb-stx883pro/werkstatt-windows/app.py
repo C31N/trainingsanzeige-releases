@@ -504,7 +504,14 @@ class App:
         self.root.after_cancel(self.poll_job)
         self.root.destroy()
 if __name__=='__main__':
-    if len(sys.argv)==4 and sys.argv[1]=='--selftest-verguss':
+    if len(sys.argv)==3 and sys.argv[1]=='--selftest-evidence':
+        from evidence import selftest_isolation
+        try:
+            proof=selftest_isolation(ROOT)
+            with open(sys.argv[2],'x',encoding='utf-8') as out:json.dump(proof,out,indent=2)
+        except Exception:
+            sys.exit(1)
+    elif len(sys.argv)==4 and sys.argv[1]=='--selftest-verguss':
         # Packaged acceptance only: existing capture, never connect to device.
         import time
         root=tk.Tk();root.withdraw();app=App(root);panel=app.verguss

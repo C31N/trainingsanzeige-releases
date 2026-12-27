@@ -61,3 +61,5 @@ Der zusätzliche Reiter nutzt vorhandene IQ-Dateien und eine ausgefüllte Aufbau
 Die Signalansicht besitzt eine Spurauswahl für mehr als neun aktive IDs; Pfeile neben dem Zeitregler wechseln die Spurgruppe ohne Verlust von Messdaten. Fehlende Hüllkurvenwerte werden nicht überbrückt. Das Abnahme-PDF enthält bei mehr als neun beobachteten IDs sämtliche Sendergruppen mit identischem Zeitfenster; einzelne isolierte Werte werden sichtbar dargestellt.
 
 Die zusätzlichen Hosttests `tests/test_signal_lanes.py` verwenden für die PDF-Textprüfung auch das Testwerkzeug PyMuPDF. Es wird nicht von der Windows-Anwendung zur Laufzeit benötigt.
+
+Programmiernachweise werden strikt nach gewaehlter Buzzer-ID und U1/U4 getrennt ausgewertet. Fehlerhafte Berichte anderer IDs beeinflussen die Auswahl nicht; unvollstaendige, falsch zugeordnete oder ungueltige Nachweise der gewaehlten ID bleiben offen und werden nicht durch aeltere gueltige Berichte ersetzt. Bekannte andere Platinenrevisionen bleiben getrennt. Nur ein echtes boolesches verified=true mit unveraendertem Firmwarehash, vollstaendigem Flash-Ruecklesen und passenden Fuses gilt als belegt.
