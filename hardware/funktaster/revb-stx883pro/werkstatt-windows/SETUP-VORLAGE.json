@@ -1,0 +1,30 @@
+{
+  "before": {
+    "receiver": null,
+    "antenna": null,
+    "distance_cm": null,
+    "orientation_deg": null,
+    "lna_db": 16,
+    "vga_db": 16,
+    "amp": 0,
+    "frequency_hz": 434100000,
+    "sample_rate": 2000000,
+    "bandwidth_hz": 1750000,
+    "position_fixed": false,
+    "same_battery_state": false
+  },
+  "after": {
+    "receiver": null,
+    "antenna": null,
+    "distance_cm": null,
+    "orientation_deg": null,
+    "lna_db": 16,
+    "vga_db": 16,
+    "amp": 0,
+    "frequency_hz": 434100000,
+    "sample_rate": 2000000,
+    "bandwidth_hz": 1750000,
+    "position_fixed": false,
+    "same_battery_state": false
+  }
+}

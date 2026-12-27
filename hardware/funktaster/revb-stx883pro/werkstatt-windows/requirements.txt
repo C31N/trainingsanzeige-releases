@@ -1,0 +1,5 @@
+numpy==1.26.4
+pymcuprog==3.19.4.61
+IntelHex==2.3.0
+pyserial==3.5
+reportlab==5.0.1
