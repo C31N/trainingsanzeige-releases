@@ -18,8 +18,8 @@ class UI(unittest.TestCase):
    self.root.update();time.sleep(.03)
   self.assertFalse(self.panel.busy)
  def test_new_panel_geometry(self):
-  self.assertEqual(len(self.app.notebook.tabs()),5)
-  for tab in (self.app.rx,self.app.program,self.app.project,self.app.acceptance,self.app.verguss_tab):
+  self.assertEqual(len(self.app.notebook.tabs()),6)
+  for tab in (self.app.rx,self.app.program,self.app.project,self.app.acceptance,self.app.verguss_tab,self.app.collision_tab):
    self.app.notebook.select(tab);self.root.update_idletasks()
   self.assertEqual(str(self.panel.save_button['state']),'disabled')
   for size in ('890x650','1250x860'):

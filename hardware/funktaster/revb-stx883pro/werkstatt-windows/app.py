@@ -13,6 +13,7 @@ from signal_history import SignalHistory,color_for,lane_page
 from acceptance_report import make_report
 from evidence import evidence,slot_plan,slot_summary
 from verguss_panel import VergussPanel
+from collision_panel import CollisionPanel
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 BLUE='#0077c7'; DARK='#102b49'; BG='#eaf3fa'; WHITE='#ffffff'; GREEN='#198851'; MUTED='#50657d'
 class App:
@@ -55,7 +56,11 @@ class App:
         self.rx=ttk.Frame(self.notebook,padding=10);self.program=ttk.Frame(self.notebook,padding=10);self.project=ttk.Frame(self.notebook,padding=10);self.acceptance=ttk.Frame(self.notebook,padding=10)
         self.notebook.add(self.rx,text='Funkprüfung');self.notebook.add(self.program,text='Programmierung');self.notebook.add(self.project,text='Platinen & Teile');self.notebook.add(self.acceptance,text='Abnahme & Protokolle')
         self.verguss_tab=ttk.Frame(self.notebook,padding=10);self.notebook.add(self.verguss_tab,text='Vergussvergleich');self.verguss=VergussPanel(self.verguss_tab,self.root)
+        self.collision_tab=ttk.Frame(self.notebook,padding=10);self.notebook.add(self.collision_tab,text='Zeitfenster');self.collision=CollisionPanel(self.collision_tab,self.root,lambda:self.rx_active or self.program_active or self.verguss.busy,self.collision_busy)
         self.build_rx();self.build_program();self.build_project();self.build_acceptance();self.notebook.bind('<<NotebookTabChanged>>',lambda _:self.refresh_acceptance() if self.notebook.select()==str(self.acceptance) else None);self.poll_job=self.root.after(70,self.poll)
+    def collision_busy(self,busy):
+        for tab in self.notebook.tabs():
+            if tab!=str(self.collision_tab):self.notebook.tab(tab,state="disabled" if busy else "normal")
     def card(self,parent,title):
         box=ttk.Frame(parent,style='Card.TFrame',padding=13);box.pack(fill='x',pady=(0,8))
         ttk.Label(box,text=title,style='Heading.TLabel').pack(anchor='w',pady=(0,7));return box
@@ -177,12 +182,14 @@ class App:
         self.refresh()
     def start_rx(self):
         if self.rx_active or self.program_active:return
+        if getattr(getattr(self,"collision",None),"busy",False):return
         exe=Path(self.tools_vars['hackrf'].get())
         if not exe.is_file():return messagebox.showerror('HackRF','HackRF-Tool nicht gefunden. Unter Programmierung → Werkzeuge Pfad setzen.')
         self.begin_session('live');self.rx_stop.clear();self.rx_state(True);self.status.set('Empfang läuft · kein Senden')
         threading.Thread(target=self.worker,args=(exe,None),daemon=True).start()
     def replay(self):
         if self.rx_active or self.program_active:return
+        if getattr(getattr(self,"collision",None),"busy",False):return
         fn=filedialog.askopenfilename(filetypes=[('HackRF IQ','*.iq *.bin'),('Alle Dateien','*.*')])
         if not fn:return
         if Path(fn).stat().st_size%2:return messagebox.showerror('IQ-Datei','Datei hat ungerade Bytezahl.')
@@ -460,6 +467,7 @@ class App:
         self.reset_program_confirmation()
     def program_start(self,mode):
         if self.program_active or self.rx_active:return
+        if getattr(getattr(self,"collision",None),"busy",False):return
         if not self.safe.get():return messagebox.showwarning('Sicherheitsprüfung','Bitte zuerst Anschlussbedingungen bestätigen.')
         i=int(self.id.get());chip=self.chip.get();port=self.port.get();revision=self.revision.get()
         if not port:return messagebox.showwarning('USB','Kein passender COM-Port ausgewählt.')
@@ -526,13 +534,29 @@ class App:
         if changed:self.refresh();self.redraw_signal()
         self.poll_job=self.root.after(70,self.poll)
     def close(self):
+        if self.collision.busy:return messagebox.showwarning("Zeitfenster","Bitte laufende IQ-Auswertung abwarten.")
         if self.verguss.busy:return messagebox.showwarning('Vergussvergleich','Bitte laufende IQ-Auswertung abwarten.')
         if self.program_active:return messagebox.showwarning('Programmierung','Während eines Programmierlaufs nicht schließen.')
         self.stop_rx()
         self.root.after_cancel(self.poll_job)
         self.root.destroy()
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='--selftest-plan':
+    if len(sys.argv)==3 and sys.argv[1]=='--selftest-collision':
+        from collision_timing import diagnose
+        try:
+            def single(i):return [(1+event*2+dt,i,event,rep) for event in range(3) for rep,dt in enumerate((0,.084,.381,.732))]
+            def combined(i,t,reps):return [(t+dt,i,9,rep) for rep,dt in enumerate((0,.084,.381,.732)) if rep in reps]
+            r=diagnose([single(2),single(3)],combined(2,5,range(4))+combined(3,5.010,{2,3}))
+            assert r['model_only'] and r['overlap_candidates']==2 and not r['actual_missing_sender_crc_confirmed']
+            with open(sys.argv[2],'x',encoding='utf-8') as out:json.dump(r,out,indent=2)
+        except Exception:sys.exit(1)
+    elif len(sys.argv)==6 and sys.argv[1]=='--selftest-collision-iq':
+        from collision_timing import diagnose_files
+        try:
+            r=diagnose_files(sys.argv[2:4],sys.argv[4])
+            with open(sys.argv[5],'x',encoding='utf-8') as out:json.dump(r,out,indent=2,allow_nan=False)
+        except Exception:sys.exit(1)
+    elif len(sys.argv)==3 and sys.argv[1]=='--selftest-plan':
         try:
             all_ids=slot_plan(range(1,256));shared=slot_plan([1,10,19]);unique=slot_plan(range(1,10))
             assert all_ids['ids']==list(range(1,256)) and all_ids['unique_slots']==9 and len(all_ids['shared_slots'])==9
