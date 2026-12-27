@@ -11,7 +11,7 @@ import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys
 import rf,programmer
 from signal_history import SignalHistory,color_for,lane_page
 from acceptance_report import make_report
-from evidence import evidence
+from evidence import evidence,slot_plan,slot_summary
 from verguss_panel import VergussPanel
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 BLUE='#0077c7'; DARK='#102b49'; BG='#eaf3fa'; WHITE='#ffffff'; GREEN='#198851'; MUTED='#50657d'
@@ -74,9 +74,12 @@ class App:
         ttk.Label(row,text='Drücke je ID:',style='Card.TLabel').pack(side='left',padx=(12,3))
         ttk.Spinbox(row,from_=1,to=1000,textvariable=self.expected,width=5).pack(side='left')
         ttk.Button(row,text='Neue Prüfung',command=self.new_plan).pack(side='left',padx=6)
-        self.extra_id=tk.StringVar(value='—')
-        ttk.Label(row,text='Zusatz:',style='Card.TLabel').pack(side='left',padx=(4,0))
-        ttk.Combobox(row,textvariable=self.extra_id,values=['—']+list(range(10,256)),width=5,state='readonly').pack(side='left')
+        self.extra_ids=set()
+        self.extra_label=tk.StringVar(value='Weitere IDs (0)')
+        self.extra_button=ttk.Button(row,textvariable=self.extra_label,command=self.choose_extra_ids)
+        self.extra_button.pack(side='left',padx=(4,0))
+        self.plan_note=tk.StringVar(value=slot_summary(self.plan))
+        ttk.Label(top,textvariable=self.plan_note,style='Card.TLabel',wraplength=730,font=('Segoe UI',9)).pack(anchor='w',pady=(3,0))
         holder=ttk.Frame(self.rx);holder.pack(side='bottom',fill='x',pady=(6,0));self.table_holder=holder
         self.table=ttk.Treeview(holder,columns=('id','events','frames','complete','expected','state'),show='headings',height=2)
         for k,t,w in [('id','Buzzer-ID',70),('events','Drücke',70),('frames','Telegramme',110),('complete','4/4 Drücke',100),('expected','Soll-Drücke',90),('state','Prüfstatus',180)]:
@@ -108,14 +111,38 @@ class App:
         self.lane_next=ttk.Button(row,text='>',width=3,command=lambda:self.change_lane_page(1),state='disabled');self.lane_next.pack(side='left',padx=(2,0))
         self.signal_detail=tk.StringVar(value='Relative Leistung · farbige CRC-Telegramme je ID · keine Kontaktzeitmessung')
         ttk.Label(graph,textvariable=self.signal_detail,style='Card.TLabel',font=('Segoe UI',9)).pack(anchor='w')
+    def choose_extra_ids(self):
+        if self.rx_active:return messagebox.showwarning('Prüfung','Zuerst Live-Empfang stoppen.')
+        dialog=tk.Toplevel(self.root);dialog.title('Weitere Buzzer-IDs auswählen');dialog.transient(self.root);dialog.geometry('370x460');dialog.minsize(330,350)
+        main=ttk.Frame(dialog,padding=12);main.pack(fill='both',expand=True)
+        ttk.Label(main,text='Weitere Sender 10–255',style='Heading.TLabel').pack(anchor='w')
+        ttk.Label(main,text='Eine oder mehrere IDs anklicken. Gleich belegte N9-Slots einzeln prüfen.',wraplength=330).pack(anchor='w',pady=(4,8))
+        listframe=ttk.Frame(main);listframe.pack(fill='both',expand=True)
+        values=list(range(10,256));box=tk.Listbox(listframe,selectmode=tk.MULTIPLE,exportselection=False,font=('Segoe UI',11),height=12)
+        scroll=ttk.Scrollbar(listframe,orient='vertical',command=box.yview);box.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');box.pack(side='left',fill='both',expand=True)
+        for j,i in enumerate(values):
+            box.insert('end',f'ID {i:03d}   |   Slot {(i-1)%9+1}')
+            if i in self.extra_ids:box.selection_set(j)
+        bar=ttk.Frame(main);bar.pack(fill='x',pady=(8,0))
+        ttk.Button(bar,text='Alle',command=lambda:box.selection_set(0,'end')).pack(side='left')
+        ttk.Button(bar,text='Keine',command=lambda:box.selection_clear(0,'end')).pack(side='left',padx=5)
+        def accept():
+            self.extra_ids={values[j] for j in box.curselection()}
+            self.extra_label.set(f'Weitere IDs ({len(self.extra_ids)})');dialog.destroy()
+        ttk.Button(bar,text='Übernehmen',style='Blue.TButton',command=accept).pack(side='right')
+        ttk.Button(bar,text='Abbrechen',command=dialog.destroy).pack(side='right',padx=4)
+        dialog.grab_set();box.focus_set()
     def new_plan(self):
         if self.rx_active:return messagebox.showwarning('Prüfung','Zuerst Live-Empfang stoppen.')
         try:n=int(self.expected.get());assert 1<=n<=1000
         except Exception:return messagebox.showerror('Prüfplan','Bitte 1 bis 1.000 Drücke angeben.')
-        self.plan={i:n for i,v in self.ids.items() if v.get()}
-        if self.extra_id.get()!='—':self.plan[int(self.extra_id.get())]=n
-        if not self.plan:return messagebox.showwarning('Prüfplan','Mindestens eine ID auswählen.')
-        self.counter=rf.Counters();self.rx_session=None;self.history.clear();self.lane_page=0;self.redraw_signal();self.refresh();self.status.set('Neue Prüfung bereit · erwartete IDs '+', '.join(map(str,self.plan)))
+        chosen={i for i,v in self.ids.items() if v.get()}|set(self.extra_ids)
+        if not chosen:return messagebox.showwarning('Prüfplan','Mindestens eine ID auswählen.')
+        if any(type(i) is not int or not 1<=i<=255 for i in chosen):return messagebox.showerror('Prüfplan','Ungültige Sender-ID.')
+        # Commit valid plan only after all checks; invalid/cancelled plans preserve existing evidence.
+        self.plan={i:n for i in sorted(chosen)}
+        self.counter=rf.Counters();self.rx_session=None;self.history.clear();self.lane_page=0;self.redraw_signal();self.refresh()
+        self.plan_note.set(slot_summary(self.plan));self.status.set(f'Neue Prüfung bereit – {len(self.plan)} erwartete IDs')
     def refresh(self):
         visible=set(range(1,10))|set(self.plan)|{i for i in self.counter.records if self.counter.row(i)[0]}
         for item in self.table.get_children():
@@ -286,7 +313,7 @@ class App:
     def export(self):
         path=filedialog.asksaveasfilename(defaultextension='.json',initialfile='Buzzer-Pruefbericht.json',filetypes=[('JSON','*.json')])
         if not path:return
-        r={'created':datetime.datetime.now().isoformat(),'capture':self.rx_session,'plan':self.plan,'summary':self.counter.summary(),'frames':self.counter.frames,'rx_only':True,'absolute_power_calibrated':False,'acceptance':'Nahbereich/CRC, keine elektrische oder Hallen-Endabnahme'}
+        r={'created':datetime.datetime.now().isoformat(),'capture':self.rx_session,'plan':self.plan,'summary':self.counter.summary(),'frames':self.counter.frames,'rx_only':True,'absolute_power_calibrated':False,'slot_plan':slot_plan(self.plan),'acceptance':'Nahbereich/CRC, keine elektrische oder Hallen-Endabnahme'}
         Path(path).write_text(json.dumps(r,indent=2),encoding='utf-8');self.status.set('Prüfbericht gespeichert: '+path)
     def build_program(self):
         top=self.card(self.program,'Programmierung · zwei getrennte Schritte')
@@ -386,7 +413,7 @@ class App:
         self.acc_status.set(f'{n}/3 dokumentierte Nachweisbereiche · keine automatische Betriebsfreigabe')
         cap=self.rx_session or {}
         state={'complete':'vollständig ausgewertet','stopped':'gestoppt','running':'läuft','failed':'fehlgeschlagen'}.get(cap.get('state'),'keine Sitzung')
-        self.acc_capture.set(f"Quelle: {cap.get('source') or cap.get('mode') or 'keine'}   |   Status: {state}")
+        self.acc_capture.set(f"Quelle: {cap.get('source') or cap.get('mode') or 'keine'}   |   Status: {state}\n{slot_summary(self.plan)}")
         f=self.current_evidence['RF']
         self.acc_metrics.set(f"{f['events']} Drücke   |   {f['frames']} CRC-Telegramme   |   {f['complete_events']} mit 4/4")
     def save_acceptance(self):
@@ -504,7 +531,15 @@ class App:
         self.root.after_cancel(self.poll_job)
         self.root.destroy()
 if __name__=='__main__':
-    if len(sys.argv)==3 and sys.argv[1]=='--selftest-evidence':
+    if len(sys.argv)==3 and sys.argv[1]=='--selftest-plan':
+        try:
+            all_ids=slot_plan(range(1,256));shared=slot_plan([1,10,19]);unique=slot_plan(range(1,10))
+            assert all_ids['ids']==list(range(1,256)) and all_ids['unique_slots']==9 and len(all_ids['shared_slots'])==9
+            assert shared['shared_slots']=={'1':[1,10,19]} and not shared['simultaneous_qualified'] and not unique['shared_slots'] and not unique['simultaneous_qualified']
+            with open(sys.argv[2],'x',encoding='utf-8') as out:json.dump({'testonly':True,'all_ids':len(all_ids['ids']),'slots':all_ids['unique_slots'],'shared_slot_fixture':shared['shared_slots'],'unique_slots_not_simultaneous_certification':True,'hardware_access':False},out,indent=2)
+        except Exception:
+            sys.exit(1)
+    elif len(sys.argv)==3 and sys.argv[1]=='--selftest-evidence':
         from evidence import selftest_isolation
         try:
             proof=selftest_isolation(ROOT)

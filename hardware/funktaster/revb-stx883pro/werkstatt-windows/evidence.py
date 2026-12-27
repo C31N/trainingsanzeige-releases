@@ -32,6 +32,23 @@ def readback_evidence(root,ident,revision,chip):
             return {'status':'BELEGT','detail':f'{size} Flashbytes rückgelesen; Fuses bestätigt','folder':folder.name,'firmware_sha256':r['firmware_sha256']}
         except Exception as e:return {'status':'OFFEN','detail':str(e),'folder':folder.name}
     return {'status':'OFFEN','detail':'Kein passendes vollständiges Rückleseprotokoll gespeichert'}
+def slot_plan(ids):
+    """N9 scheduling is an ID mapping, never a measured collision or simultaneity result."""
+    selected=sorted({i for i in ids if type(i) is int and 1<=i<=255})
+    slots={}
+    for i in selected:slots.setdefault((i-1)%9+1,[]).append(i)
+    shared={str(k):v for k,v in sorted(slots.items()) if len(v)>1}
+    return {'ids':selected,'unique_slots':len(slots),'slots':{str(k):v for k,v in sorted(slots.items())},
+            'shared_slots':shared,'simultaneous_qualified':False}
+
+def slot_summary(plan):
+    s=slot_plan(plan)
+    if not s['ids']:return 'Kein Prüfplan; gleichzeitige Kontaktzeiten nicht nachgewiesen.'
+    base=f"{len(s['ids'])} IDs / {s['unique_slots']}/9 N9-Funkslots. "
+    if s['shared_slots']:
+        return base+f"{len(s['shared_slots'])} mehrfach belegte Slots: Kollisionen möglich; einzeln prüfen. Gleichzeitige Kontaktzeiten nicht nachgewiesen."
+    return base+'Slots unterschiedlich; keine Zusicherung gleichzeitiger Funk- oder Kontaktprüfung.'
+
 def evidence(root,ident,revision,capture,plan,counter):
     u1=readback_evidence(root,ident,revision,'U1');u4=readback_evidence(root,ident,revision,'U4')
     n,f,c=counter.row(ident);expected=plan.get(ident)
@@ -43,7 +60,7 @@ def evidence(root,ident,revision,capture,plan,counter):
         radio='BELEGT';detail=f'{n}/{expected} erwartete Drücke erkannt; {f}/{4*n} CRC-Telegramme'
     else:
         radio='ABWEICHUNG';detail=f'{n}/{expected} erwartete Drücke erkannt; {f}/{4*n} CRC-Telegramme'
-    return {'U1':u1,'U4':u4,'RF':{'status':radio,'detail':detail,'events':n,'frames':f,'complete_events':c,'expected':expected},'hardware_release':False}
+    return {'U1':u1,'U4':u4,'RF':{'status':radio,'detail':detail,'events':n,'frames':f,'complete_events':c,'expected':expected},'hardware_release':False,'slot_plan':slot_plan(plan)}
 
 
 

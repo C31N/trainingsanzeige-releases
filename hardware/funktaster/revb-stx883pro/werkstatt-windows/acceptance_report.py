@@ -7,6 +7,7 @@ from reportlab.lib.styles import getSampleStyleSheet,ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,Image,KeepTogether
 from reportlab.graphics.shapes import Drawing,Line,Rect,String,PolyLine,Circle
 from signal_history import color_for,lane_groups
+from evidence import slot_summary
 BLUE='#076caa';DARK='#102b49';GRAY='#eaf3fa';MUTED='#50657d'
 COLORS={1:'#6f42c1',2:'#0875c1',3:'#e56e12',4:'#1b8c5b',5:'#c52e50',6:'#77543a',7:'#748100',8:'#207a80',9:'#505aa6'}
 def chart(history,frames,ids=None):
@@ -81,6 +82,8 @@ def make_report(output,result,history,frames,logo):
         rows.append([p(label),p(o.get('status','OFFEN')),p(o.get('detail','Kein Nachweis'))])
     story.append(table(rows,[100,85,310]))
     story.append(p('Nicht automatisch prüfbar: Spannung, Strom, Temperatur, Hallenempfänger, Reichweite und physische Zeitgenauigkeit.','BSmall'))
+    plan_ids=ev.get('slot_plan',{}).get('ids',[])
+    if plan_ids:story.append(p(slot_summary(plan_ids),'BSmall'))
     cap=result.get('live_capture') or {}
     state={'complete':'vollständig ausgewertet','running':'läuft','stopped':'gestoppt','failed':'fehlgeschlagen'}.get(cap.get('state'),'keine Sitzung')
     story.extend([p('FUNKPRÜFUNG – Herkunft und Signalverlauf','BSection'),
