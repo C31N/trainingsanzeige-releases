@@ -151,7 +151,8 @@ class App:
             if not self.table.exists(str(i)):self.table.insert('', 'end',iid=str(i))
             e,k,c=self.counter.row(i);n=self.plan.get(i);expected='—' if n is None else n
             if n is None:state='Empfangen' if e else 'Bereit';tag=''
-            elif e==n:state='Alle Drücke erkannt' if k<4*n else 'Vollständig';tag='ok'
+            elif e==n and k==4*n and c==n:state='Vollständig';tag='ok'
+            elif e==n:state='Drücke erkannt; Telegramme fehlen';tag='warn'
             elif e>n:state='Mehr als erwartet';tag='warn'
             else:state='Prüfung offen' if self.rx_active else 'Drücke fehlen';tag='warn' if not self.rx_active else ''
             self.table.item(str(i),values=(f'{i:02d}',e,f'{k}/{4*e}' if e else '0',c,expected,state),tags=(tag,) if tag else ())

@@ -68,3 +68,5 @@ Programmiernachweise werden strikt nach gewaehlter Buzzer-ID und U1/U4 getrennt 
 Die neun Schnellwahl-Kästchen bleiben erhalten. **Weitere IDs** öffnet eine grafische Mehrfachauswahl (10–255). Abbrechen oder ein ungültiger/leer ausgewählter neuer Plan lässt den vorherigen Plan und seine Messwerte unverändert. Ein gültiger neuer Plan beginnt eine frische Prüfsitzung.
 
 Der Prüfplan und die PDF-/JSON-Ausgabe weisen belegte N9-Slots explizit aus. IDs mit gleicher Slotnummer `(ID−1) modulo 9 + 1` können bei gleichzeitigem Druck kollidieren; für solche Gruppen einzeln prüfen. Das ist eine planbasierte Warnung, keine tatsächlich gemessene Kollision. Auch unterschiedliche Slots beweisen keine mechanische Gleichzeitigkeit. Eine echte Hallenabnahme und kalibrierte Kontaktzeitmessung bleiben separat.
+
+Die Funkprüfung unterscheidet erkannte Drücke und vollständige Wiederholungsgruppen. Ein geplanter Druck gilt nur mit vier verschiedenen CRC-geprüften Wiederholungen als vollständig belegt. Fehlende Wiederholungen bleiben als Abweichung sichtbar, auch wenn alle geplanten Drücke erkannt wurden. Dies ist keine Hallen- oder mechanische Kontaktzeitabnahme.

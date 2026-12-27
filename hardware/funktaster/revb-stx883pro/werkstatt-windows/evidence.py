@@ -56,10 +56,12 @@ def evidence(root,ident,revision,capture,plan,counter):
         radio='OFFEN';detail='Keine abgeschlossene auswertbare Funkaufnahme für diese Sitzung'
     elif expected is None:
         radio='BEOBACHTET' if n else 'OFFEN';detail=f'{n} empfangene Druckereignisse; keine Sollzahl'
+    elif n==expected and c==n and f==4*n:
+        radio='BELEGT';detail=f'{n}/{expected} erwartete Drücke erkannt; {f}/{4*n} CRC-Telegramme; {c}/{n} vollständige Wiederholungsgruppen'
     elif n==expected:
-        radio='BELEGT';detail=f'{n}/{expected} erwartete Drücke erkannt; {f}/{4*n} CRC-Telegramme'
+        radio='ABWEICHUNG';detail=f'{n}/{expected} Drücke erkannt, Wiederholungen unvollständig; {f}/{4*n} CRC-Telegramme; {c}/{n} vollständige Gruppen'
     else:
-        radio='ABWEICHUNG';detail=f'{n}/{expected} erwartete Drücke erkannt; {f}/{4*n} CRC-Telegramme'
+        radio='ABWEICHUNG';detail=f'{n}/{expected} erwartete Drücke erkannt; {f}/{4*n} CRC-Telegramme; {c}/{n} vollständige Gruppen'
     return {'U1':u1,'U4':u4,'RF':{'status':radio,'detail':detail,'events':n,'frames':f,'complete_events':c,'expected':expected},'hardware_release':False,'slot_plan':slot_plan(plan)}
 
 

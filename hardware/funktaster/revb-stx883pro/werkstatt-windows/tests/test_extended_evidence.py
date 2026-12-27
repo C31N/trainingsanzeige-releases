@@ -31,7 +31,7 @@ class Extended(unittest.TestCase):
   with tempfile.TemporaryDirectory() as t:
    c=rf.Counters();c.add([(1,10,1,0)])
    r=evidence(Path(t),10,'B0.10',{'state':'complete'},{10:1},c)
-   self.assertEqual([r[k]['status'] for k in ('U1','U4','RF')],['OFFEN','OFFEN','BELEGT']);self.assertFalse(r['hardware_release'])
+   self.assertEqual([r[k]['status'] for k in ('U1','U4','RF')],['OFFEN','OFFEN','ABWEICHUNG']);self.assertFalse(r['hardware_release'])
    r=evidence(Path(t),10,'B0.10',{'state':'running'},{10:1},c);self.assertEqual(r['RF']['status'],'OFFEN')
 if __name__=='__main__':unittest.main()
 
