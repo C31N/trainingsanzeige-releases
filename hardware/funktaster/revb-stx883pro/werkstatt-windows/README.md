@@ -87,3 +87,8 @@ PDF wird nicht als fertiges Protokoll angeboten. Keine automatische Freigabe.
 ### IQ-Dateiauswertung: Dateipruefung
 
 Leere, unlesbare, ungerade oder nicht regulaere Dateien werden vor dem Start abgewiesen; die vorherige Sitzung bleibt erhalten. Der Hintergrundleser prueft die Dateigroesse und Metadaten erneut und kennzeichnet eine waehrend der Auswertung veraenderte oder verkuerzte Datei als fehlgeschlagen, nicht vollstaendig. Keine Aussage ueber die Funkqualitaet oder eine sichere Originalherkunft.
+
+
+### Mehrseitige PDF-Pruefprotokolle
+
+Bei vielen erkannten Sender-IDs wiederholt die PDF-Uebersicht die Tabellenspalten auf jeder Folgeseite. Jede Seite traegt die ausgewaehlte Buzzer-ID, Revision, Erstellungszeit und Seitenzahl. So bleiben auch einzeln gedruckte Seiten nachvollziehbar. Auswertungsdaten und Freigabegrenzen bleiben unveraendert.

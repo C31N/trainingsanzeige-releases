@@ -99,8 +99,8 @@ def _render_report(output,result,history,frames,logo):
     count=sum(ev.get(k,{}).get('status')=='BELEGT' for k in ('U1','U4','RF'))
     story=[header,Spacer(1,8),p(f"Buzzer-ID {result['id']:02d}  |  Platine {result['revision']}  |  {result['created'][:19].replace('T',' ')}"),
         p(f'{count}/3 dokumentierte Nachweisbereiche'),p('Keine automatische Betriebs- oder Fertigungsfreigabe.','BSmall')]
-    def table(data,widths):
-        t=Table(data,colWidths=widths,hAlign='LEFT')
+    def table(data,widths,repeat_header=False):
+        t=Table(data,colWidths=widths,hAlign='LEFT',repeatRows=1 if repeat_header else 0)
         t.setStyle(TableStyle([('ROWBACKGROUNDS',(0,0),(-1,-1),[colors.HexColor('#f1f7fc'),colors.white]),('VALIGN',(0,0),(-1,-1),'TOP'),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5),('LEFTPADDING',(0,0),(-1,-1),5),('RIGHTPADDING',(0,0),(-1,-1),5)]))
         return t
     story.append(p('AUTOMATISCHE NACHWEISE','BSection'))
@@ -118,7 +118,7 @@ def _render_report(output,result,history,frames,logo):
         p(f"Quelle: {cap.get('source') or cap.get('mode') or 'keine'} | Status: {state}",'BSmall')])
     summary=result.get('live_rx',{});observed=[(i,x) for i,x in summary.items() if x.get('events')]
     if observed:
-        story.append(table([[p('ID'),p('Drücke'),p('Telegramme'),p('Vollständig 4/4')]]+[[p(i),p(d['events']),p(f"{d['frames']}/{d['expected_frames']}"),p(d['complete_events'])] for i,d in observed],[60,100,150,185]))
+        story.append(table([[p('ID'),p('Drücke'),p('Telegramme'),p('Vollständig 4/4')]]+[[p(i),p(d['events']),p(f"{d['frames']}/{d['expected_frames']}"),p(d['complete_events'])] for i,d in observed],[60,100,150,185],repeat_header=True))
     groups=chart_groups(history,frames)
     for index,(ids,drawing) in enumerate(groups,1):
         title=f'Sender-Spuren {index}/{len(groups)}' if len(groups)>1 else 'Sender-Spuren'
@@ -126,7 +126,7 @@ def _render_report(output,result,history,frames,logo):
     story.extend([p('NACHWEISGRENZEN','BSection'),p('Die Auswertung gilt für die ausgewählte ID und gespeicherte Prüfsitzung. Eine reale Hallenabnahme bleibt separat erforderlich.'),Spacer(1,5)])
     def footer(c,doc):
         c.setStrokeColor(colors.HexColor('#d7e5ef'));c.line(40,30,555,30)
-        c.setFont('Helvetica',8);c.setFillColor(colors.HexColor(MUTED));c.drawString(40,18,'Wasserfreunde Dalum | Buzzer-Werkstatt | Prüfprotokoll');c.drawRightString(555,18,f'Seite {doc.page}')
+        c.setFont('Helvetica',8);c.setFillColor(colors.HexColor(MUTED));c.drawString(40,18,f"Wasserfreunde Dalum | Buzzer-Werkstatt | ID {result['id']:02d} | {result['revision']} | {result['created'][:19].replace('T',' ')}");c.drawRightString(555,18,f'Seite {doc.page}')
     doc.build(story,onFirstPage=footer,onLaterPages=footer)
     return output
 
