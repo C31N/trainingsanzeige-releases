@@ -246,8 +246,9 @@ def choose_public_pilot(rows, beta_tag):
         raise Blocked("Die aktuelle Beta ist noch veränderbar; keine Freigabe.")
     return beta, stable
 
-def public_disposition(gh, args, working, now):
+def public_disposition(gh, args, working, now, *, target_tag=None, rows=None):
     """Select the sole current pilot or verify exact, signed supersession."""
+    target_tag = args.candidate if target_tag is None else target_tag
     fields = ('operator_id', 'operator_key', 'disposition', 'disposition_signature')
     supplied = [getattr(args, name, None) for name in fields]
     if not any(value is not None for value in supplied):
@@ -270,7 +271,7 @@ def public_disposition(gh, args, working, now):
                 "issued_at", "expires_at", "retired"}
     if (set(proof) != required or type(proof["format"]) is not int or proof["format"] != 1
             or proof["repository"] != args.repo or proof["operator_id"] != args.operator_id
-            or proof["target_tag"] != args.candidate
+            or proof["target_tag"] != target_tag
             or type(proof["target_release_id"]) is not int or proof["target_release_id"] <= 0):
         raise Blocked("Betreiber-Disposition passt nicht zur Pilotidentität.")
     issued, expires = instant(proof["issued_at"]), instant(proof["expires_at"])
@@ -290,14 +291,14 @@ def public_disposition(gh, args, working, now):
             raise Blocked("Doppelte ersetzte Beta.")
         retired[tag] = entry["release_id"]
     selection = (proof["target_release_id"], retired)
-    beta, stable, retired_snapshot = disposition_snapshot(gh, args.candidate, selection)
+    beta, stable, retired_snapshot = disposition_snapshot(gh, target_tag, selection, rows=rows)
     return beta, stable, retired_snapshot, (selection, raw, sig)
 
 
-def disposition_snapshot(gh, beta_tag, selection):
+def disposition_snapshot(gh, beta_tag, selection, *, rows=None):
     target_id, retired = selection
     parse_tag(beta_tag)
-    releases = release_list(gh.releases())
+    releases = release_list(gh.releases() if rows is None else rows)
     if len({r["id"] for r in releases.values()}) != len(releases):
         raise Blocked("GitHub meldet doppelte Release-IDs.")
     stable = max((r for r in releases.values() if not r["draft"] and not r["prerelease"]),
@@ -449,10 +450,35 @@ def compare_plan(before, after):
             raise Blocked("Release-Kanäle haben sich während der Prüfung geändert.")
 
 
+def draft_plan_with_disposition(rows, candidate, pilot, stable, retired):
+    """Apply the existing draft gate only to the exact signed current selection."""
+    retired_ids = {row[1] for row in retired}
+    plan = choose_plan([row for row in rows if row.get("id") not in retired_ids], candidate)
+    if plan.beta != pilot or plan.stable != stable:
+        raise Blocked("Entwurfsplan stimmt nicht mit der signierten Pilotidentität überein.")
+    return plan
+
+
 def perform(gh, args, working, now):
     parse_tag(args.candidate)
-    plan = choose_plan(gh.releases(), args.candidate)
-    tags = [r["tag_name"] for r in (plan.candidate, plan.beta) if r]
+    rows = gh.releases()
+    disposition_fields = ("operator_id", "operator_key", "disposition", "disposition_signature", "pilot_tag")
+    has_disposition = any(getattr(args, name, None) is not None for name in disposition_fields)
+    disposition = None
+    retired = ()
+    if has_disposition:
+        pilot_tag = getattr(args, "pilot_tag", None)
+        if not pilot_tag:
+            raise Blocked("Expliziter aktueller Pilot-Tag für Entwurfsprüfung fehlt.")
+        parse_tag(pilot_tag)
+        pilot, stable, retired, disposition = public_disposition(gh, args, working, now,
+                                                               target_tag=pilot_tag, rows=rows)
+        if disposition is None:
+            raise Blocked("Signierte Betreiber-Disposition für Entwurfsprüfung fehlt.")
+        plan = draft_plan_with_disposition(rows, args.candidate, pilot, stable, retired)
+    else:
+        plan = choose_plan(rows, args.candidate)
+    tags = [r["tag_name"] for r in (plan.candidate, plan.beta) if r] + [r[0] for r in retired]
     initial_holds = read_limited(args.holds, 65536)
     no_objections(json_object(initial_holds), tags)
     if not gh.immutable_enabled():
@@ -475,7 +501,17 @@ def perform(gh, args, working, now):
         verify_signature(args.openssl, args.pilot_key, verified_evidence, verified_signature)
         validate_evidence(json_object(verified_evidence.read_bytes()), repo=args.repo, pilot=args.pilot_id,
                           beta=plan.beta, assets=old_assets, now=now)
-    compare_plan(plan, choose_plan(gh.releases(), args.candidate))
+    final_rows = gh.releases()
+    if disposition:
+        selection, raw, sig = disposition
+        after, after_stable, after_retired = disposition_snapshot(gh, pilot_tag, selection, rows=final_rows)
+        if (after_retired != retired or read_limited(args.disposition,65536) != raw
+                or read_limited(args.disposition_signature,64) != sig):
+            raise Blocked("Betreiber-Disposition oder ersetzte Beta-Identitäten wurden geändert.")
+        final_plan = draft_plan_with_disposition(final_rows, args.candidate, after, after_stable, after_retired)
+    else:
+        final_plan = choose_plan(final_rows, args.candidate)
+    compare_plan(plan, final_plan)
     if not gh.immutable_enabled():
         raise Blocked("Unveränderliche Veröffentlichungen wurden während der Prüfung deaktiviert.")
     final_holds = read_limited(args.holds, 65536)
@@ -485,6 +521,9 @@ def perform(gh, args, working, now):
     summary = {"mode": "dry-run",
                "release_to_stable": plan.beta["tag_name"] if plan.beta else None,
                "release_to_beta": plan.candidate["tag_name"]}
+    if disposition:
+        summary.update(operator_disposition_verified=True, superseded_beta_count=len(retired),
+                       publication_authorized=False)
     return summary
 
 
@@ -498,6 +537,7 @@ def main(argv=None):
     cli.add_argument("--pilot-key", type=Path, help="Separater öffentlicher Nachweisschlüssel des Piloten")
     cli.add_argument("--evidence", type=Path)
     cli.add_argument("--evidence-signature", type=Path)
+    cli.add_argument("--pilot-tag", help="Exakter aktueller Pilot für den signierten lokalen Entwurfs-Dry-run")
     cli.add_argument("--operator-id")
     cli.add_argument("--operator-key", type=Path)
     cli.add_argument("--disposition", type=Path)
@@ -509,8 +549,11 @@ def main(argv=None):
     cli.add_argument("--gh", default="gh")
     args = cli.parse_args(argv)
     try:
-        if any(value is not None for value in (args.operator_id,args.operator_key,args.disposition,args.disposition_signature)) and not args.pilot_only:
-            raise Blocked("Betreiber-Disposition wird nur im signierten Pilot-Dry-run unterstützt.")
+        supplied_disposition = any(value is not None for value in (args.operator_id,args.operator_key,args.disposition,args.disposition_signature))
+        if args.inspect_public and (supplied_disposition or args.pilot_tag is not None):
+            raise Blocked("Öffentliche Metadatenprüfung akzeptiert keinen privaten Prüfkontext.")
+        if args.pilot_only and args.pilot_tag is not None:
+            raise Blocked("Pilot-Dry-run verwendet bereits den expliziten Kandidaten-Tag.")
         gh=GitHub(args.repo,args.gh)
         if args.inspect_public:
             beta,stable=public_snapshot(gh,args.candidate)
