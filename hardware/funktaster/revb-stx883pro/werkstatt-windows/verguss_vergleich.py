@@ -52,11 +52,19 @@ def analyze(path,buzzer,expected):
  # Sample a fixed evenly distributed subset for robust idle floor (presses occupy a small fraction).
  step=max(1,len(raw)//2//200000)
  values=np.asarray(raw.reshape(-1,2)[::step],dtype=np.float32);noise=max(1.,float(np.median((values*values).sum(axis=1))))
- counter=analyze_file(path);frames=[]
+ counter=analyze_file(path);frames=[];other_ids=set();other_crc_frames=0
  for t,i,e,repeat in counter.frames:
   if i==buzzer:
    frames.append((t,e,repeat,frame_measure(raw,t)))
+  else:
+   other_ids.add(int(i));other_crc_frames+=1
  out=summarize(frames,expected,noise)
+ # This is an isolated single-buzzer quality comparison, not the multi-ID RF test.
+ # A decoded foreign transmitter can contaminate the relative power estimate.
+ out.update(other_ids=sorted(other_ids),other_crc_frames=other_crc_frames)
+ if other_crc_frames:
+  out['valid_for_comparison']=False
+  out['quality_failures'].append('foreign CRC-valid buzzer frames in isolated capture')
  out.update(capture=path.name,bytes=path.stat().st_size,sha256=sha_file(path),id=buzzer,sample_rate=RATE,center_hz=CENTER,absolute_power_calibrated=False,rx_only=True)
  return out
 SETUP_KEYS=('receiver','antenna','distance_cm','orientation_deg','lna_db','vga_db','amp','frequency_hz','sample_rate','bandwidth_hz','position_fixed','same_battery_state')

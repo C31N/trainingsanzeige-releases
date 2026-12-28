@@ -12,6 +12,9 @@ def summarize_text(result):
         if not data:continue
         label='Vorher' if phase=='before' else 'Nachher'
         rows.append(f"{label}: {data['decoded_presses']}/{data['expected_presses']} Drücke, {data['complete_presses']} vollständig, ADC-Clipping max. {100*data['clip_max']:.2f} %")
+        if data.get('other_crc_frames',0):
+            ids=', '.join(str(i) for i in data['other_ids'])
+            rows.append(f'{label}: Fremd-ID(s) {ids}; {data["other_crc_frames"]} fremde CRC-Telegramme. Einzelmessung wiederholen.')
     if result.get('valid_for_comparison') and result.get('change_db') is not None:
         return f"Relative Änderung: {result['change_db']:+.2f} dB",rows,True
     reasons=result.get('reasons') or result.get('before',{}).get('quality_failures') or [result.get('reason','Messdaten nicht vollständig')]
