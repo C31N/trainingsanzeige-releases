@@ -352,10 +352,16 @@ class App:
             self.signal_detail.set(f'{f[0]:.4f} s · ID {f[1]} · Ereignis {f[2]} · Wiederholung {f[3]+1}/4 (Telegrammzeit)')
         else:self.signal_detail.set(f'{t:.3f} s · kein CRC-geprüftes Telegramm an dieser Stelle')
     def export(self):
-        path=filedialog.asksaveasfilename(defaultextension='.json',initialfile='Buzzer-Pruefbericht.json',filetypes=[('JSON','*.json')])
+        now=datetime.datetime.now()
+        suggested='Buzzer-Pruefbericht-'+now.strftime('%Y%m%d-%H%M%S-%f')+'.json'
+        path=filedialog.asksaveasfilename(defaultextension='.json',initialfile=suggested,filetypes=[('JSON','*.json')])
         if not path:return
-        r={'created':datetime.datetime.now().isoformat(),'capture':self.rx_session,'plan':self.plan,'summary':self.counter.summary(),'frames':self.counter.frames,'rx_only':True,'absolute_power_calibrated':False,'slot_plan':slot_plan(self.plan),'acceptance':'Nahbereich/CRC, keine elektrische oder Hallen-Endabnahme'}
-        Path(path).write_text(json.dumps(r,indent=2),encoding='utf-8');self.status.set('Prüfbericht gespeichert: '+path)
+        r={'created':now.isoformat(),'capture':self.rx_session,'plan':self.plan,'summary':self.counter.summary(),'frames':self.counter.frames,'rx_only':True,'absolute_power_calibrated':False,'slot_plan':slot_plan(self.plan),'acceptance':'Nahbereich/CRC, keine elektrische oder Hallen-Endabnahme'}
+        try:write_json_report(Path(path),r)
+        except Exception as e:
+            self.status.set('Prüfbericht nicht gespeichert; vorhandene Dateien unveraendert.')
+            messagebox.showerror('Prüfbericht',str(e));return
+        self.status.set('Prüfbericht gespeichert: '+path)
     def build_program(self):
         top=self.card(self.program,'Programmierung · zwei getrennte Schritte')
         self.chip=tk.StringVar(value='U1');self.id=tk.StringVar(value='1');self.revision=tk.StringVar(value='B0.10')
