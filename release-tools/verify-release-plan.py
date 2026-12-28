@@ -202,6 +202,61 @@ def validate_evidence(proof, *, repo, pilot, beta, assets, now):
         raise Blocked("Die Dalumer Beta benötigt 48 Stunden bestätigte störungsfreie Laufzeit.")
 
 
+MAX_INTERVAL=timedelta(hours=1)
+MAX_WINDOWS=96
+
+
+def require(condition,reason):
+    if not condition: raise Blocked(reason)
+
+
+def validate_coverage(proof, *, repo, pilot, beta, assets, now):
+    """Called only AFTER exact proof bytes and independent signature have been verified.
+
+    This is a structure/consistency gate, not a way to prove a monitor's assertions.
+    No signing, collector, production source, user interaction or API writes exist here.
+    """
+    require(isinstance(proof,dict) and type(proof.get('format')) is int and proof['format']==2,
+            'Unabhängiger Pilotnachweis mit lückenloser Intervallabdeckung erforderlich.')
+    # Retain exact identity, asset, version, time and soak validation from the prior gate.
+    validate_evidence({**proof,'format':1},repo=repo,pilot=pilot,beta=beta,assets=assets,now=now)
+    require(proof.get('coverage_kind')=='independent_continuous_health_journal_v1',
+            'Kontinuierlicher unabhängiger Überwachungsnachweis fehlt.')
+    require(proof.get('source_generation') and isinstance(proof['source_generation'],str)
+            and len(proof['source_generation'])<=128,'Unklare Monitor-Generation.')
+    windows=proof.get('coverage')
+    require(isinstance(windows,list) and 1<=len(windows)<=MAX_WINDOWS,'Keine gültige Intervallliste.')
+    start,end=instant(proof['healthy_since']),instant(proof['observed_at'])
+    cursor=start; last_seq=None; last_event=None
+    version=beta['tag_name'].removeprefix('trainingsanzeige-v')
+    for w in windows:
+        require(isinstance(w,dict),'Ungültiges Monitorintervall.')
+        a,b=instant(w.get('from')),instant(w.get('to'))
+        require(a==cursor and a<b and b-a<=MAX_INTERVAL and b<=end,'Zeitlücke, Überlappung oder zu langes Monitorintervall.')
+        seq=w.get('sequence');j0=w.get('journal_start');j1=w.get('journal_end')
+        require(all(type(x) is int and 0<=x<2**63 for x in (seq,j0,j1)), 'Ungültige Monitor- oder Journalfolge.')
+        require((last_seq is None or seq==last_seq+1) and (last_event is None or j0==last_event) and j1>=j0,
+                'Monitor- oder Journalfolge hat eine Lücke, Wiederholung oder Rücksetzung.')
+        require(w.get('source_generation')==proof['source_generation'], 'Monitor-Generation wechselte während des Piloten.')
+        require(w.get('health_journal_complete') is True and w.get('device_continuously_reachable') is True
+                and w.get('services_continuously_ready') is True, 'Monitorabdeckung nicht vollständig gesund.')
+        require(w.get('pi_version')==version and w.get('web_version')==version, 'Versionswechsel während Pilotbetrieb.')
+        for field in ('outages','update_failures','rollbacks','unresolved_alerts'):
+            require(type(w.get(field)) is int and w[field]==0,'Ausfall, Fehler, Rückfall oder Alarm im Pilotintervall.')
+        cursor=b;last_seq=seq;last_event=j1
+    require(cursor==end,'Pilotnachweis endet vor der Beobachtungszeit.')
+    return {'intervals':len(windows),'covered_seconds':int((end-start).total_seconds()),'source_generation':proof['source_generation'],
+            'identity_and_interval_consistency':True,'signature_must_be_verified_separately':True}
+
+
+def validate_pilot_proof(proof, *, repo, pilot, beta, assets, now, require_coverage):
+    """Preserve old metadata-only dry-run compatibility, never treat it as coverage."""
+    if require_coverage or proof.get("format") == 2:
+        return validate_coverage(proof, repo=repo, pilot=pilot, beta=beta, assets=assets, now=now)
+    validate_evidence(proof, repo=repo, pilot=pilot, beta=beta, assets=assets, now=now)
+    return None
+
+
 @dataclass
 class Plan:
     candidate: dict
@@ -343,7 +398,8 @@ def perform_public(gh,args,working,now):
     proof.write_bytes(read_limited(args.evidence,65536))
     signature.write_bytes(read_limited(args.evidence_signature,64))
     verify_signature(args.openssl,args.pilot_key,proof,signature)
-    validate_evidence(json_object(proof.read_bytes()),repo=args.repo,pilot=args.pilot_id,beta=beta,assets=artifacts,now=now)
+    coverage=validate_pilot_proof(json_object(proof.read_bytes()),repo=args.repo,pilot=args.pilot_id,
+                                  beta=beta,assets=artifacts,now=now,require_coverage=disposition is not None)
     if disposition:
         selection,raw,sig=disposition
         if read_limited(args.disposition,65536)!=raw or read_limited(args.disposition_signature,64)!=sig:
@@ -363,7 +419,8 @@ def perform_public(gh,args,working,now):
     return {"mode":"public-beta-dry-run","verified_beta":beta["tag_name"],
             "requires_separate_draft_and_admin_preflight":True,"publication_authorized":False,
             "operator_disposition_verified":disposition is not None,
-            "superseded_beta_count":len(retired)}
+            "superseded_beta_count":len(retired),"coverage_verified":coverage is not None,
+            "coverage":coverage}
 
 
 class GitHub:
@@ -487,6 +544,7 @@ def perform(gh, args, working, now):
     candidate_dir.mkdir()
     new_assets = verify_release(gh, plan.candidate, candidate_dir, args.openssl, args.release_key)
     old_assets = None
+    coverage = None
     if plan.beta:
         if not all((args.pilot_id, args.pilot_key, args.evidence, args.evidence_signature)):
             raise Blocked("Signierter Dalum-Pilotnachweis fehlt.")
@@ -499,8 +557,9 @@ def perform(gh, args, working, now):
         verified_evidence.write_bytes(read_limited(args.evidence, 65536))
         verified_signature.write_bytes(read_limited(args.evidence_signature, 64))
         verify_signature(args.openssl, args.pilot_key, verified_evidence, verified_signature)
-        validate_evidence(json_object(verified_evidence.read_bytes()), repo=args.repo, pilot=args.pilot_id,
-                          beta=plan.beta, assets=old_assets, now=now)
+        coverage = validate_pilot_proof(json_object(verified_evidence.read_bytes()), repo=args.repo,
+                                        pilot=args.pilot_id,beta=plan.beta,assets=old_assets,now=now,
+                                        require_coverage=disposition is not None)
     final_rows = gh.releases()
     if disposition:
         selection, raw, sig = disposition
@@ -521,9 +580,9 @@ def perform(gh, args, working, now):
     summary = {"mode": "dry-run",
                "release_to_stable": plan.beta["tag_name"] if plan.beta else None,
                "release_to_beta": plan.candidate["tag_name"]}
+    summary.update(coverage_verified=coverage is not None, coverage=coverage, publication_authorized=False)
     if disposition:
-        summary.update(operator_disposition_verified=True, superseded_beta_count=len(retired),
-                       publication_authorized=False)
+        summary.update(operator_disposition_verified=True, superseded_beta_count=len(retired))
     return summary
 
 

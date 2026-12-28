@@ -12,6 +12,23 @@ def dump(o):return json.dumps(o,sort_keys=True).encode()
 def iso(dt):return dt.isoformat()
 def command(*args):subprocess.run([OPENSSL,*map(str,args)],check=True,capture_output=True,timeout=10)
 def hash_(b):return hashlib.sha256(b).hexdigest()
+def coverage_fixture(proof):
+    result=copy.deepcopy(proof)
+    start=datetime.fromisoformat(proof['healthy_since'])
+    end=datetime.fromisoformat(proof['observed_at'])
+    result.update(format=2,coverage_kind='independent_continuous_health_journal_v1',
+                  source_generation='synthetic-monitor-generation',coverage=[])
+    cursor=start; i=0
+    while cursor<end:
+        nxt=min(cursor+timedelta(hours=1),end)
+        result['coverage'].append(dict(sequence=i, journal_start=i*3, journal_end=(i+1)*3,
+            source_generation=result['source_generation'], health_journal_complete=True,
+            device_continuously_reachable=True, services_continuously_ready=True,
+            pi_version=proof['pi_version'],web_version=proof['web_version'],
+            outages=0,update_failures=0,rollbacks=0,unresolved_alerts=0,**{'from':iso(cursor),'to':iso(nxt)}))
+        cursor=nxt;i+=1
+    return result
+
 class MockGH:
     def __init__(self,rows,assets,mutate=None):
         self.rows=copy.deepcopy(rows);self.assets=assets;self.count=0;self.mutate=mutate
@@ -57,8 +74,10 @@ class Cases(unittest.TestCase):
         f=self.work/(stem+'.json');sig=self.work/(stem+'.sig');f.write_bytes(dump(record))
         command('pkeyutl','-sign','-inkey',self.p/(key+'-private.pem'),'-rawin','-in',f,'-out',sig)
         return f,sig
-    def execute(self,*,without=False, partial=False, operator='operator', mutate=None, corrupt=False, badpilot=False):
-        ev,es=self.signed('pilot','source-pilot',self.ev)
+    def execute(self,*,without=False, partial=False, operator='operator', mutate=None, corrupt=False, badpilot=False, legacy=False, coverage_change=None):
+        proof=self.ev if without or legacy else coverage_fixture(self.ev)
+        if coverage_change:coverage_change(proof)
+        ev,es=self.signed('pilot','source-pilot',proof)
         if badpilot:es.write_bytes(b'0'*64)
         dp,ds=self.signed('operator','source-disposition',self.dp)
         if corrupt:ds.write_bytes(b'0'*64)
@@ -72,9 +91,17 @@ class Cases(unittest.TestCase):
         with self.assertRaises(gate.Blocked):self.execute(**kwargs)
     def test_exact_eight_betas_pass(self):
         result=self.execute();self.assertEqual(result['verified_beta'],tag(23));self.assertFalse(result['publication_authorized'])
-        self.assertEqual(result['superseded_beta_count'],7)
+        self.assertEqual(result['superseded_beta_count'],7);self.assertEqual(result['coverage']['covered_seconds'],172800);self.assertTrue(result['coverage_verified'])
     def test_old_single_beta_pass(self):
-        self.rows=[self.rows[0],self.rows[-1]];self.assertFalse(self.execute(without=True)['publication_authorized'])
+        self.rows=[self.rows[0],self.rows[-1]];result=self.execute(without=True);self.assertFalse(result['publication_authorized']);self.assertFalse(result['coverage_verified'])
+    def test_signed_legacy_endpoint_claim_blocked(self):self.blocked(legacy=True)
+    def test_signed_coverage_gap(self):self.blocked(coverage_change=lambda p:p['coverage'].pop(17))
+    def test_signed_coverage_overlap(self):self.blocked(coverage_change=lambda p:p['coverage'].insert(17,copy.deepcopy(p['coverage'][16])))
+    def test_signed_coverage_service_fault(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(services_continuously_ready=False))
+    def test_signed_coverage_version_drift(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(web_version='2.5.22'))
+    def test_signed_coverage_journal_reset(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(journal_start=0))
+    def test_signed_coverage_source_change(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(source_generation='different'))
+    def test_signed_coverage_outage(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(outages=1))
     def test_old_multiple_block_without_disposition(self):self.blocked(without=True)
     def test_partial(self):self.blocked(partial=True)
     def test_bad_operator_signature(self):self.blocked(corrupt=True)

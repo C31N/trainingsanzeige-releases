@@ -30,8 +30,10 @@ class DraftCases(unittest.TestCase):
         self.work=self.fixture.work;self.rows=self.fixture.rows+[copy.deepcopy(self.draft)]
         self.assets={**self.fixture.assets,**dict(enumerate(self.draft_files.values(),200))}
         self.ev=self.fixture.ev;self.dp=self.fixture.dp;self.holds=self.fixture.holds
-    def execute(self,*,without=False, partial=False,pilot=23,target=24,operator='operator',mutate=None,protections=(True,True)):
-        ev,es=self.fixture.signed('pilot','source-pilot',self.ev)
+    def execute(self,*,without=False, partial=False,pilot=23,target=24,operator='operator',mutate=None,protections=(True,True),legacy=False,coverage_change=None):
+        proof=self.ev if without or legacy else f.coverage_fixture(self.ev)
+        if coverage_change:coverage_change(proof)
+        ev,es=self.fixture.signed('pilot','source-pilot',proof)
         dp,ds=self.fixture.signed('operator','source-disposition',self.dp)
         hold=self.work/'holds.json';hold.write_bytes(f.dump(self.holds))
         args=SimpleNamespace(repo='synthetic/release',candidate=f.tag(target),pilot_tag=None if without or pilot is None else f.tag(pilot),
@@ -44,9 +46,17 @@ class DraftCases(unittest.TestCase):
         with self.assertRaises(gate.Blocked):self.execute(**kwargs)
     def test_exact_newest_pilot_and_next_draft(self):
         result=self.execute();self.assertEqual(result['mode'],'dry-run');self.assertEqual(result['release_to_stable'],f.tag(23))
-        self.assertEqual(result['release_to_beta'],f.tag(24));self.assertFalse(result['publication_authorized']);self.assertEqual(result['superseded_beta_count'],7)
+        self.assertEqual(result['release_to_beta'],f.tag(24));self.assertFalse(result['publication_authorized']);self.assertEqual(result['superseded_beta_count'],7);self.assertEqual(result['coverage']['covered_seconds'],172800);self.assertTrue(result['coverage_verified'])
     def test_old_single_beta_contract(self):
-        self.rows=[self.rows[0],self.rows[-2],self.rows[-1]];r=self.execute(without=True);self.assertEqual(r['release_to_stable'],f.tag(23))
+        self.rows=[self.rows[0],self.rows[-2],self.rows[-1]];r=self.execute(without=True);self.assertEqual(r['release_to_stable'],f.tag(23));self.assertFalse(r['coverage_verified']);self.assertFalse(r['publication_authorized'])
+    def test_signed_legacy_endpoint_claim_blocked(self):self.blocked(legacy=True)
+    def test_signed_coverage_gap(self):self.blocked(coverage_change=lambda p:p['coverage'].pop(17))
+    def test_signed_coverage_overlap(self):self.blocked(coverage_change=lambda p:p['coverage'].insert(17,copy.deepcopy(p['coverage'][16])))
+    def test_signed_coverage_service_fault(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(services_continuously_ready=False))
+    def test_signed_coverage_version_drift(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(web_version='2.5.22'))
+    def test_signed_coverage_journal_reset(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(journal_start=0))
+    def test_signed_coverage_source_change(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(source_generation='different'))
+    def test_signed_coverage_outage(self):self.blocked(coverage_change=lambda p:p['coverage'][17].update(outages=1))
     def test_no_disposition(self):self.blocked(without=True)
     def test_partial(self):self.blocked(partial=True)
     def test_missing_pilot_tag(self):self.blocked(pilot=None)
