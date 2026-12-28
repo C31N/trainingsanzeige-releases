@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile,unittest,shutil,json
 import programmer
-from evidence import readback_evidence
+from evidence import readback_evidence,evidence
 class EvidenceIsolation(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
@@ -45,4 +45,22 @@ class EvidenceIsolation(unittest.TestCase):
  def test_invalid_selection(self):
   for i,rev,chip in [(0,'B0.10','U4'),(256,'B0.10','U4'),(True,'B0.10','U4'),(2,'unknown','U4'),(2,'B0.10','other')]:
    self.assertEqual(readback_evidence(self.root,i,rev,chip)['status'],'OFFEN')
+ def test_duplicate_readback_fields_cannot_grant_evidence(self):
+  # Native JSON text with conflicting first/last members, not a reconstructed dict.
+  self.valid(self.folder(2,'20261226-150001'));latest=self.folder(2,'20261226-150002');self.valid(latest)
+  path=latest/'result.json';original=path.read_text(encoding='utf8')
+  cases=[('verified',False),('buzzer',3),('revision','B0.11'),('firmware_sha256','bad'),('fuses_after',['00','00','00'])]
+  for field,first in cases:
+   with self.subTest(field=field):
+    path.write_text('{'+json.dumps(field)+':'+json.dumps(first)+','+original[1:],encoding='utf8')
+    result=self.read();self.assertEqual(result['status'],'OFFEN');self.assertEqual(result['folder'],latest.name)
+  class NoCaptureCounter:
+   def row(self,ident):return (0,0,0)
+  summary=evidence(self.root,2,'B0.10',None,{},NoCaptureCounter())
+  self.assertEqual(summary['U4']['status'],'OFFEN');self.assertFalse(summary['hardware_release'])
+  path.write_text(original,encoding='utf8');self.assertEqual(self.read()['status'],'BELEGT')
+ def test_duplicate_other_id_report_does_not_poison_selected_id(self):
+  self.valid(self.folder(2,'20261226-150001'));other=self.folder(10,'20261226-150002');self.valid(other,buzzer=10)
+  path=other/'result.json';original=path.read_text(encoding='utf8');path.write_text('{"verified":false,'+original[1:],encoding='utf8')
+  self.assertEqual(self.read()['status'],'BELEGT')
 if __name__=='__main__':unittest.main()

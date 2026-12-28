@@ -1,6 +1,13 @@
 from pathlib import Path
 import json
 import programmer
+def _unique_report_members(pairs):
+    """Reject ambiguous saved proof instead of silently choosing a duplicate value."""
+    result={}
+    for key,value in pairs:
+        if key in result:raise ValueError('Mehrdeutiges Rueckleseprotokoll: doppeltes JSON-Feld')
+        result[key]=value
+    return result
 def readback_evidence(root,ident,revision,chip):
     results=Path(root)/'protokolle'
     if type(ident) is not int or not 1<=ident<=255 or chip not in ('U1','U4') or revision not in ('B0.10','B0.11'):
@@ -13,7 +20,7 @@ def readback_evidence(root,ident,revision,chip):
         if not result.is_file():
             return {'status':'OFFEN','detail':'Letzter Programmierversuch ohne vollständigen Rücklesenachweis','folder':folder.name}
         try:
-            r=json.loads(result.read_text(encoding='utf-8'))
+            r=json.loads(result.read_text(encoding='utf-8'),object_pairs_hook=_unique_report_members)
             if not isinstance(r,dict) or type(r.get('buzzer')) is not int or (r.get('buzzer'),r.get('chip'))!=(ident,chip):
                 raise ValueError('Ordner und Ruecklese-ID/Chip stimmen nicht ueberein')
             if r.get('revision') not in ('B0.10','B0.11'):
