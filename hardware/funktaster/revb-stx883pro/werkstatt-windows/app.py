@@ -11,7 +11,7 @@ import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys,stat
 import rf,programmer
 from signal_history import SignalHistory,color_for,lane_page
 from acceptance_report import make_report,write_json_report
-from evidence import evidence,slot_plan,slot_summary
+from evidence import evidence,slot_plan,slot_summary,capture_qualifies
 from verguss_panel import VergussPanel
 from collision_panel import CollisionPanel
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
@@ -173,7 +173,12 @@ class App:
             if not self.table.exists(str(i)):self.table.insert('', 'end',iid=str(i))
             e,k,c=self.counter.row(i);n=self.plan.get(i);expected='—' if n is None else n
             if n is None:state='Empfangen' if e else 'Bereit';tag=''
-            elif e==n and k==4*n and c==n:state='Vollständig';tag='ok'
+            elif e==n and k==4*n and c==n:
+                cap=getattr(self,'rx_session',None)
+                if cap is not None and not capture_qualifies(cap):
+                    state='Vollständig (vorläufig)' if cap.get('state')=='running' else 'Aufnahme nicht vollständig ausgewertet'
+                    tag='' if cap.get('state')=='running' else 'warn'
+                else:state='Vollständig';tag='ok'
             elif e==n:state='Drücke erkannt; Telegramme fehlen';tag='warn'
             elif e>n:state='Mehr als erwartet';tag='warn'
             else:state='Prüfung offen' if self.rx_active else 'Drücke fehlen';tag='warn' if not self.rx_active else ''

@@ -56,11 +56,19 @@ def slot_summary(plan):
         return base+f"{len(s['shared_slots'])} mehrfach belegte Slots: Kollisionen möglich; einzeln prüfen. Gleichzeitige Kontaktzeiten nicht nachgewiesen."
     return base+'Slots unterschiedlich; keine Zusicherung gleichzeitiger Funk- oder Kontaktprüfung.'
 
+def capture_qualifies(capture):
+    """Normal live stop ends acquisition; a stopped file is only a prefix."""
+    if not isinstance(capture,dict):return False
+    return capture.get('state')=='complete' or (capture.get('state')=='stopped' and capture.get('mode')=='live')
+
 def evidence(root,ident,revision,capture,plan,counter):
     u1=readback_evidence(root,ident,revision,'U1');u4=readback_evidence(root,ident,revision,'U4')
     n,f,c=counter.row(ident);expected=plan.get(ident)
-    if not capture or capture.get('state') not in ('complete','stopped'):
-        radio='OFFEN';detail='Keine abgeschlossene auswertbare Funkaufnahme für diese Sitzung'
+    if not capture_qualifies(capture):
+        radio='OFFEN'
+        detail=('Dateiauswertung abgebrochen; vollständige Datei nicht ausgewertet'
+                if capture and capture.get('mode')=='replay' and capture.get('state')=='stopped'
+                else 'Keine abgeschlossene auswertbare Funkaufnahme für diese Sitzung')
     elif expected is None:
         radio='BEOBACHTET' if n else 'OFFEN';detail=f'{n} empfangene Druckereignisse; keine Sollzahl'
     elif n==expected and c==n and f==4*n:
