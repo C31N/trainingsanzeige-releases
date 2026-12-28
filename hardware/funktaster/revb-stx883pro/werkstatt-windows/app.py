@@ -7,7 +7,7 @@ except Exception:
 import tkinter as tk
 from tkinter import ttk,messagebox,filedialog
 from pathlib import Path
-import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys
+import threading,queue,subprocess,datetime,json,webbrowser,csv,os,sys,stat
 import rf,programmer
 from signal_history import SignalHistory,color_for,lane_page
 from acceptance_report import make_report,write_json_report
@@ -16,6 +16,23 @@ from verguss_panel import VergussPanel
 from collision_panel import CollisionPanel
 ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 BLUE='#0077c7'; DARK='#102b49'; BG='#eaf3fa'; WHITE='#ffffff'; GREEN='#198851'; MUTED='#50657d'
+def _replay_file_token(info):
+    if not stat.S_ISREG(info.st_mode):raise ValueError('Nur eine regulaere IQ-Datei ist zulaessig.')
+    if not info.st_size:raise ValueError('IQ-Datei ist leer.')
+    if info.st_size%2:raise ValueError('Datei hat ungerade Bytezahl.')
+    return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns)
+
+def _open_replay_file(path):
+    # Reject non-files before opening; verify the descriptor after opening too.
+    _replay_file_token(path.stat())
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_BINARY',0)|getattr(os,'O_NONBLOCK',0))
+    try:
+        token=_replay_file_token(os.fstat(fd))
+        file=os.fdopen(fd,'rb')
+    except BaseException:
+        os.close(fd);raise
+    return file,token
+
 class App:
     def __init__(self,root):
         self.root=root;root.title('Buzzer-Werkstatt | Wasserfreunde Dalum')
@@ -192,14 +209,18 @@ class App:
         if getattr(getattr(self,"collision",None),"busy",False):return
         fn=filedialog.askopenfilename(filetypes=[('HackRF IQ','*.iq *.bin'),('Alle Dateien','*.*')])
         if not fn:return
-        if Path(fn).stat().st_size%2:return messagebox.showerror('IQ-Datei','Datei hat ungerade Bytezahl.')
-        self.begin_session('replay',Path(fn).name);self.rx_stop.clear();self.rx_state(True);self.status.set('Dateiauswertung · kein USB-Zugriff')
-        threading.Thread(target=self.worker,args=(None,Path(fn)),daemon=True).start()
-    def worker(self,exe,path):
+        path=Path(fn)
+        try:
+            opened,token=_open_replay_file(path)
+            opened.close()
+        except (OSError,ValueError) as e:return messagebox.showerror('IQ-Datei',str(e))
+        self.begin_session('replay',path.name);self.rx_stop.clear();self.rx_state(True);self.status.set('Dateiauswertung · kein USB-Zugriff')
+        threading.Thread(target=self.worker,args=(None,path,token),daemon=True).start()
+    def worker(self,exe,path,expected_token=None):
         stream=rf.Stream();proc=None;log=None;outcome=('failed','Empfang nicht abgeschlossen')
         try:
             if path:
-                f=path.open('rb')
+                f,token=_open_replay_file(path)
             else:
                 logdir=ROOT/'protokolle';logdir.mkdir(exist_ok=True)
                 logfile=logdir/('hackrf-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.log')
@@ -207,11 +228,18 @@ class App:
                 proc=subprocess.Popen(rf.rx_command(exe),stdout=subprocess.PIPE,stderr=log,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
                 self.rx_process=proc;f=proc.stdout
             try:
+                if path and expected_token is not None and token!=expected_token:
+                    raise ValueError('IQ-Datei wurde seit der Auswahl veraendert.')
+                read_bytes=0
                 while not self.rx_stop.is_set():
                     raw=f.read(400_000)
                     if not raw:break
+                    read_bytes+=len(raw)
                     hits,db=stream.push(raw)
                     if db is not None:self.messages.put(('rf',(hits,db,stream.display_bounds)))
+                if path and not self.rx_stop.is_set():
+                    if read_bytes!=token[2] or _replay_file_token(os.fstat(f.fileno()))!=token:
+                        raise ValueError('IQ-Datei wurde waehrend der Auswertung veraendert.')
                 hits,db=stream.flush()
                 if db is not None:self.messages.put(('rf',(hits,db,stream.display_bounds)))
             finally:f.close()

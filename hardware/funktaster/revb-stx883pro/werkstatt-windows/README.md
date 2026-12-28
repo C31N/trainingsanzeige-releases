@@ -82,3 +82,8 @@ veroeffentlicht. Eine vorhandene Protokolldatei wird nicht ueberschrieben.
 Schlaegt JSON fehl, wird keine PDF-Erzeugung begonnen. Schlaegt nur die
 PDF-Erzeugung fehl, bleibt das erfolgreiche JSON erhalten; ein unvollstaendiges
 PDF wird nicht als fertiges Protokoll angeboten. Keine automatische Freigabe.
+
+
+### IQ-Dateiauswertung: Dateipruefung
+
+Leere, unlesbare, ungerade oder nicht regulaere Dateien werden vor dem Start abgewiesen; die vorherige Sitzung bleibt erhalten. Der Hintergrundleser prueft die Dateigroesse und Metadaten erneut und kennzeichnet eine waehrend der Auswertung veraenderte oder verkuerzte Datei als fehlgeschlagen, nicht vollstaendig. Keine Aussage ueber die Funkqualitaet oder eine sichere Originalherkunft.
