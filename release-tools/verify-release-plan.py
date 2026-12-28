@@ -246,6 +246,81 @@ def choose_public_pilot(rows, beta_tag):
         raise Blocked("Die aktuelle Beta ist noch veränderbar; keine Freigabe.")
     return beta, stable
 
+def public_disposition(gh, args, working, now):
+    """Select the sole current pilot or verify exact, signed supersession."""
+    fields = ('operator_id', 'operator_key', 'disposition', 'disposition_signature')
+    supplied = [getattr(args, name, None) for name in fields]
+    if not any(value is not None for value in supplied):
+        beta, stable = public_snapshot(gh, args.candidate)
+        return beta, stable, (), None
+    if not all(supplied) or not args.pilot_key or not args.release_key:
+        raise Blocked("Signierte Betreiber-Disposition ist unvollständig.")
+    keys = [canonical_public_key(args.openssl, key)
+            for key in (args.release_key, args.pilot_key, args.operator_key)]
+    if len(set(keys)) != 3:
+        raise Blocked("Betreiber, Pilot und Release brauchen getrennte Prüfschlüssel.")
+    raw = read_limited(args.disposition, 65536)
+    sig = read_limited(args.disposition_signature, 64)
+    local, local_sig = working / "disposition.json", working / "disposition.sig"
+    local.write_bytes(raw)
+    local_sig.write_bytes(sig)
+    verify_signature(args.openssl, args.operator_key, local, local_sig)
+    proof = json_object(raw)
+    required = {"format", "repository", "operator_id", "target_tag", "target_release_id",
+                "issued_at", "expires_at", "retired"}
+    if (set(proof) != required or type(proof["format"]) is not int or proof["format"] != 1
+            or proof["repository"] != args.repo or proof["operator_id"] != args.operator_id
+            or proof["target_tag"] != args.candidate
+            or type(proof["target_release_id"]) is not int or proof["target_release_id"] <= 0):
+        raise Blocked("Betreiber-Disposition passt nicht zur Pilotidentität.")
+    issued, expires = instant(proof["issued_at"]), instant(proof["expires_at"])
+    if not issued <= now <= expires or expires - issued > timedelta(days=7):
+        raise Blocked("Betreiber-Disposition ist abgelaufen oder zeitlich ungültig.")
+    if not isinstance(proof["retired"], list):
+        raise Blocked("Ungültige Betreiber-Disposition.")
+    retired = {}
+    for entry in proof["retired"]:
+        if (not isinstance(entry, dict) or set(entry) != {"tag", "release_id", "disposition"}
+                or entry["disposition"] != "superseded"
+                or type(entry["release_id"]) is not int or entry["release_id"] <= 0):
+            raise Blocked("Ungültiger Eintrag für ersetzte Beta.")
+        tag = entry["tag"]
+        parse_tag(tag)
+        if tag in retired or entry["release_id"] in retired.values():
+            raise Blocked("Doppelte ersetzte Beta.")
+        retired[tag] = entry["release_id"]
+    selection = (proof["target_release_id"], retired)
+    beta, stable, retired_snapshot = disposition_snapshot(gh, args.candidate, selection)
+    return beta, stable, retired_snapshot, (selection, raw, sig)
+
+
+def disposition_snapshot(gh, beta_tag, selection):
+    target_id, retired = selection
+    parse_tag(beta_tag)
+    releases = release_list(gh.releases())
+    if len({r["id"] for r in releases.values()}) != len(releases):
+        raise Blocked("GitHub meldet doppelte Release-IDs.")
+    stable = max((r for r in releases.values() if not r["draft"] and not r["prerelease"]),
+                 default=None, key=lambda r: release_order(r["tag_name"]))
+    betas = [r for r in releases.values() if not r["draft"] and r["prerelease"]
+             and (stable is None or release_order(r["tag_name"]) > release_order(stable["tag_name"]))]
+    if not betas:
+        raise Blocked("Kein aktueller Beta-Tag.")
+    beta = max(betas, key=lambda r: release_order(r["tag_name"]))
+    if beta["tag_name"] != beta_tag or beta["id"] != target_id or beta.get("immutable") is not True:
+        raise Blocked("Disposition gilt nicht für die neueste unveränderliche Beta.")
+    older = [r for r in betas if r is not beta]
+    if retired != {r["tag_name"]: r["id"] for r in older}:
+        raise Blocked("Disposition deckt nicht exakt alle übrigen aktuellen Betas ab.")
+    # Superseded releases need no artifact approval: precisely none can be
+    # promoted here. Keep their channel identity in the final consistency gate.
+    identities = tuple(sorted((r["tag_name"], r["id"], r["draft"], r["prerelease"],
+                               r.get("immutable"), r.get("published_at")) for r in older))
+    if snapshot(gh.release(beta["id"])) != snapshot(beta):
+        raise Blocked("Beta änderte sich während der Prüfung.")
+    return beta, stable, identities
+
+
 def public_snapshot(gh, tag):
     beta, stable = choose_public_pilot(gh.releases(), tag)
     if snapshot(gh.release(beta["id"])) != snapshot(beta):
@@ -256,9 +331,10 @@ def perform_public(gh,args,working,now):
     # The least-privilege GitHub Actions token cannot list private drafts or
     # read repository administration settings. Check the immutable RELEASE
     # itself. A separate local admin preflight checks the next draft and setting.
-    beta,stable=public_snapshot(gh,args.candidate)
+    beta,stable,retired,disposition=public_disposition(gh,args,working,now)
+    tags=[beta["tag_name"]]+[row[0] for row in retired]
     initial_holds=read_limited(args.holds,65536)
-    no_objections(json_object(initial_holds),[beta["tag_name"]])
+    no_objections(json_object(initial_holds),tags)
     if not all((args.pilot_id,args.pilot_key,args.evidence,args.evidence_signature)):
         raise Blocked("Signierter Pilotnachweis fehlt.")
     artifacts=verify_release(gh,beta,working,args.openssl,args.release_key)
@@ -267,16 +343,26 @@ def perform_public(gh,args,working,now):
     signature.write_bytes(read_limited(args.evidence_signature,64))
     verify_signature(args.openssl,args.pilot_key,proof,signature)
     validate_evidence(json_object(proof.read_bytes()),repo=args.repo,pilot=args.pilot_id,beta=beta,assets=artifacts,now=now)
-    after,after_stable=public_snapshot(gh,args.candidate)
+    if disposition:
+        selection,raw,sig=disposition
+        if read_limited(args.disposition,65536)!=raw or read_limited(args.disposition_signature,64)!=sig:
+            raise Blocked("Betreiber-Disposition wurde während der Prüfung geändert.")
+        after,after_stable,after_retired=disposition_snapshot(gh,args.candidate,selection)
+        if after_retired!=retired:
+            raise Blocked("Ersetzte Beta-Identitäten wurden während der Prüfung geändert.")
+    else:
+        after,after_stable=public_snapshot(gh,args.candidate)
     if (snapshot(after)!=snapshot(beta) or
         ((after_stable["id"],after_stable["tag_name"]) if after_stable else None)!=
         ((stable["id"],stable["tag_name"]) if stable else None)):
         raise Blocked("Release-Kanäle haben sich während der Prüfung geändert.")
     current_holds=read_limited(args.holds,65536)
-    no_objections(json_object(current_holds),[beta["tag_name"]])
+    no_objections(json_object(current_holds),tags)
     if current_holds!=initial_holds:raise Blocked("Einwandliste wurde während der Prüfung geändert.")
     return {"mode":"public-beta-dry-run","verified_beta":beta["tag_name"],
-            "requires_separate_draft_and_admin_preflight":True,"publication_authorized":False}
+            "requires_separate_draft_and_admin_preflight":True,"publication_authorized":False,
+            "operator_disposition_verified":disposition is not None,
+            "superseded_beta_count":len(retired)}
 
 
 class GitHub:
@@ -412,6 +498,10 @@ def main(argv=None):
     cli.add_argument("--pilot-key", type=Path, help="Separater öffentlicher Nachweisschlüssel des Piloten")
     cli.add_argument("--evidence", type=Path)
     cli.add_argument("--evidence-signature", type=Path)
+    cli.add_argument("--operator-id")
+    cli.add_argument("--operator-key", type=Path)
+    cli.add_argument("--disposition", type=Path)
+    cli.add_argument("--disposition-signature", type=Path)
     mode=cli.add_mutually_exclusive_group()
     mode.add_argument("--inspect-public", action="store_true")
     mode.add_argument("--pilot-only", action="store_true")
@@ -419,6 +509,8 @@ def main(argv=None):
     cli.add_argument("--gh", default="gh")
     args = cli.parse_args(argv)
     try:
+        if any(value is not None for value in (args.operator_id,args.operator_key,args.disposition,args.disposition_signature)) and not args.pilot_only:
+            raise Blocked("Betreiber-Disposition wird nur im signierten Pilot-Dry-run unterstützt.")
         gh=GitHub(args.repo,args.gh)
         if args.inspect_public:
             beta,stable=public_snapshot(gh,args.candidate)
