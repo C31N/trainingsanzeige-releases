@@ -46,13 +46,25 @@ def summarize(frames,expected,noise):
  if any(r['clip_max']>=CLIP_LIMIT for r in rows):reason.append('ADC clipping in decoded burst')
  if any(r['signal_adc2']<=0 or (r['peak_to_idle_db'] or 0)<10 for r in rows):reason.append('signal too near idle noise floor')
  return {'expected_presses':expected,'decoded_presses':len(rows),'complete_presses':sum(r['repeat_count']==4 for r in rows),'clip_max':max((r['clip_max'] for r in rows),default=0.),'noise_adc2':noise,'events':rows,'median_signal_adc2':statistics.median(r['signal_adc2'] for r in rows) if rows else None,'valid_for_comparison':not reason,'quality_failures':reason}
+def capture_snapshot(path):
+ st=path.stat()
+ return (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+def require_unchanged_capture(path,original):
+ try:
+  current=capture_snapshot(path)
+ except OSError as exc:
+  raise ValueError('capture changed during analysis; finish recording and retry') from exc
+ if current!=original:
+  raise ValueError('capture changed during analysis; finish recording and retry')
 def analyze(path,buzzer,expected):
- path=Path(path);raw=np.memmap(path,dtype=np.int8,mode='r')
+ path=Path(path);original=capture_snapshot(path)
+ raw=np.memmap(path,dtype=np.int8,mode='r')
+ require_unchanged_capture(path,original)
  if len(raw)<2*RATE or len(raw)%20:raise ValueError('capture truncated or too short')
  # Sample a fixed evenly distributed subset for robust idle floor (presses occupy a small fraction).
  step=max(1,len(raw)//2//200000)
  values=np.asarray(raw.reshape(-1,2)[::step],dtype=np.float32);noise=max(1.,float(np.median((values*values).sum(axis=1))))
- counter=analyze_file(path);frames=[];other_ids=set();other_crc_frames=0
+ counter=analyze_file(path);require_unchanged_capture(path,original);frames=[];other_ids=set();other_crc_frames=0
  for t,i,e,repeat in counter.frames:
   if i==buzzer:
    frames.append((t,e,repeat,frame_measure(raw,t)))
@@ -65,7 +77,10 @@ def analyze(path,buzzer,expected):
  if other_crc_frames:
   out['valid_for_comparison']=False
   out['quality_failures'].append('foreign CRC-valid buzzer frames in isolated capture')
- out.update(capture=path.name,bytes=path.stat().st_size,sha256=sha_file(path),id=buzzer,sample_rate=RATE,center_hz=CENTER,absolute_power_calibrated=False,rx_only=True)
+ require_unchanged_capture(path,original)
+ digest=sha_file(path)
+ require_unchanged_capture(path,original)
+ out.update(capture=path.name,bytes=original[2],sha256=digest,id=buzzer,sample_rate=RATE,center_hz=CENTER,absolute_power_calibrated=False,rx_only=True)
  return out
 SETUP_KEYS=('receiver','antenna','distance_cm','orientation_deg','lna_db','vga_db','amp','frequency_hz','sample_rate','bandwidth_hz','position_fixed','same_battery_state')
 def finite_number(v):
