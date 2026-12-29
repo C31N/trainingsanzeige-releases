@@ -200,14 +200,14 @@ class App:
         if hasattr(self,'history'):
             self.history.clear();self.focus_time=None;self.lane_page=0;self.pan.set(100);self.redraw_signal()
         self.rx_session={'mode':mode,'source':name,'started':datetime.datetime.now().isoformat(),
-                         'state':'running','finished':None}
+                         'state':'starting' if mode=='live' else 'running','finished':None}
         self.refresh()
     def start_rx(self):
         if self.rx_active or self.program_active:return
         if getattr(getattr(self,"collision",None),"busy",False):return
         exe=Path(self.tools_vars['hackrf'].get())
         if not exe.is_file():return messagebox.showerror('HackRF','HackRF-Tool nicht gefunden. Unter Programmierung → Werkzeuge Pfad setzen.')
-        self.begin_session('live');self.rx_stop.clear();self.rx_state(True);self.status.set('Empfang läuft · kein Senden')
+        self.begin_session('live');self.rx_stop.clear();self.rx_state(True);self.status.set('Empfang startet · noch keine IQ-Daten')
         threading.Thread(target=self.worker,args=(exe,None),daemon=True).start()
     def replay(self):
         if self.rx_active or self.program_active:return
@@ -222,7 +222,7 @@ class App:
         self.begin_session('replay',path.name);self.rx_stop.clear();self.rx_state(True);self.status.set('Dateiauswertung · kein USB-Zugriff')
         threading.Thread(target=self.worker,args=(None,path,token),daemon=True).start()
     def worker(self,exe,path,expected_token=None):
-        stream=rf.Stream();proc=None;log=None;outcome=('failed','Empfang nicht abgeschlossen')
+        stream=rf.Stream();proc=None;log=None;outcome=('failed','Empfang nicht abgeschlossen');live_started=False
         try:
             if path:
                 f,token=_open_replay_file(path)
@@ -241,6 +241,9 @@ class App:
                     if not raw:break
                     read_bytes+=len(raw)
                     hits,db=stream.push(raw)
+                    if not path and not live_started and read_bytes>=2*rf.BLOCK:
+                        # One complete input envelope bin is the first evidence of IQ data.
+                        live_started=True;self.messages.put(('rx_started',read_bytes))
                     if db is not None:self.messages.put(('rf',(hits,db,stream.display_bounds)))
                 if path and not self.rx_stop.is_set():
                     if read_bytes!=token[2] or _replay_file_token(os.fstat(f.fileno()))!=token:
@@ -248,12 +251,16 @@ class App:
                 hits,db=stream.flush()
                 if db is not None:self.messages.put(('rf',(hits,db,stream.display_bounds)))
             finally:f.close()
-            if proc and proc.poll() not in (0,None) and not self.rx_stop.is_set():raise RuntimeError('HackRF beendet. USB/Log prüfen.')
-            if self.rx_stop.is_set():outcome=('stopped','Empfang gestoppt')
+            if not path and not live_started:
+                # A requested stop can race a failed USB open or empty input.
+                # No complete IQ bin means this is not an acquisition.
+                outcome=('failed','Keine auswertbaren IQ-Daten empfangen. HackRF, USB und Log prüfen.')
+            elif proc and proc.poll() not in (0,None) and not self.rx_stop.is_set():raise RuntimeError('HackRF beendet. USB/Log prüfen.')
+            elif self.rx_stop.is_set():outcome=('stopped','Empfang gestoppt')
             elif path:outcome=('complete','Datei vollständig ausgewertet')
             else:outcome=('failed','HackRF-Empfang unerwartet beendet')
         except Exception as e:
-            if self.rx_stop.is_set():outcome=('stopped','Empfang gestoppt')
+            if self.rx_stop.is_set() and (path or live_started):outcome=('stopped','Empfang gestoppt')
             else:outcome=('failed','Fehler: '+str(e))
         finally:
             try:
@@ -459,7 +466,7 @@ class App:
         n=sum(self.current_evidence[k]['status']=='BELEGT' for k in ('U1','U4','RF'))
         self.acc_status.set(f'{n}/3 dokumentierte Nachweisbereiche · keine automatische Betriebsfreigabe')
         cap=self.rx_session or {}
-        state={'complete':'vollständig ausgewertet','stopped':'gestoppt','running':'läuft','failed':'fehlgeschlagen'}.get(cap.get('state'),'keine Sitzung')
+        state={'complete':'vollständig ausgewertet','stopped':'gestoppt','starting':'startet (noch keine IQ-Daten)','running':'läuft','failed':'fehlgeschlagen'}.get(cap.get('state'),'keine Sitzung')
         self.acc_capture.set(f"Quelle: {cap.get('source') or cap.get('mode') or 'keine'}   |   Status: {state}\n{slot_summary(self.plan)}")
         f=self.current_evidence['RF']
         self.acc_metrics.set(f"{f['events']} Drücke   |   {f['frames']} CRC-Telegramme   |   {f['complete_events']} mit 4/4")
@@ -564,6 +571,9 @@ class App:
                 k,v=self.messages.get_nowait()
                 if k=='rf':
                     self.counter.add(v[0]);self.history.add(*v[2],v[1]);changed=True
+                elif k=='rx_started':
+                    if self.rx_session and self.rx_session.get('mode')=='live' and self.rx_session.get('state')=='starting' and not self.rx_stop.is_set():
+                        self.rx_session['state']='running';self.status.set('Empfang läuft · kein Senden');self.refresh_acceptance()
                 elif k=='rx_end':
                     state,status=v
                     if self.rx_session:
