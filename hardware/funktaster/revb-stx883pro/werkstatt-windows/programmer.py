@@ -80,7 +80,9 @@ def operate(i,chip,port,tools,mode='verify',allow_overwrite=False,emit=print,roo
     if mode not in ('verify','program'):raise Stop('Ungültiger Modus.')
     if revision not in ('B0.10','B0.11'):raise Stop('Ungültige Platinenrevision.')
     if not re.fullmatch(r'COM[1-9][0-9]*',port,re.I):raise Stop('Ungültiger COM-Port.')
-    if not check_port(port,chip):raise Stop('USB-Programmer stimmt nicht mit Auswahl überein.')
+    try:present=check_port(port,chip)
+    except (ImportError,OSError):present=False
+    if not present:raise Stop(f'{port}: USB-Programmer nicht eindeutig vorhanden oder stimmt nicht mit Auswahl überein. USB suchen, COM-Port neu auswählen und Anschlussbedingungen erneut bestätigen. Kein Lesen oder Schreiben gestartet.')
     fw=firmware(i,chip,root)
     folder=root/'protokolle'/f'Buzzer-{i:02d}-{chip}-{datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")}'
     folder.mkdir(parents=True,exist_ok=False)

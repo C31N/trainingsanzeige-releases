@@ -497,8 +497,9 @@ class App:
     def select_programmer(self,chip):
         if self.program_active or self.rx_active:return
         if chip not in ('U1','U4'):raise ValueError('Unbekannter Programmierweg')
+        if self.chip.get()!=chip:self.port.set('')
         self.chip.set(chip);self.refresh_ports()
-    def refresh_ports(self):
+    def refresh_ports(self,auto_select=True):
         if self.program_active or self.rx_active:return
         chip=self.chip.get();updi=chip=='U1'
         for key,button in self.step_buttons.items():
@@ -508,7 +509,11 @@ class App:
             ids=(0x1a86,0x7523) if updi else (0x16c0,0x2a9b)
             ports=sorted({p.device for p in list_ports.comports() if (p.vid,p.pid)==ids})
         except (ImportError,OSError):ports=[]
-        self.ports.config(values=ports);self.port.set(ports[0] if len(ports)==1 else '')
+        previous=self.port.get()
+        self.ports.config(values=ports)
+        # Preserve a still-present selection; never substitute a different port
+        # for a disappeared one during a detection refresh.
+        self.port.set(previous if previous in ports else (ports[0] if auto_select and not previous and len(ports)==1 else ''))
         name='UPDI Friend' if updi else 'DIAMEX'
         self.port_status.set(f'{name}: '+('kein passender USB-Adapter gefunden' if not ports else f'{len(ports)} passender Adapter / '+', '.join(ports)))
         self.hint.set('J4 · UPDI Friend auf 3 V · HOLD-Firmware für alle IDs identisch.' if updi else 'J5 · DIAMEX AVR-ISP2 · externe geregelte 3,3 V · beide Target-Schalter AUS · eigene Firmware je Buzzer-ID.')
@@ -521,7 +526,14 @@ class App:
         if getattr(getattr(self,"collision",None),"busy",False):return
         if not self.safe.get():return messagebox.showwarning('Sicherheitsprüfung','Bitte zuerst Anschlussbedingungen bestätigen.')
         i=int(self.id.get());chip=self.chip.get();port=self.port.get();revision=self.revision.get()
-        if not port:return messagebox.showwarning('USB','Kein passender COM-Port ausgewählt.')
+        try:present=bool(port) and programmer.port_ok(port,chip)
+        except (ImportError,OSError):present=False
+        if not present:
+            # Refresh detection but require the operator to choose again. A new
+            # port is never substituted for the one confirmed before a read/write.
+            self.port.set('');self.refresh_ports(auto_select=False)
+            selected=port or 'kein COM-Port'
+            return messagebox.showwarning('USB',f'{selected}: nicht eindeutig als passender USB-Adapter vorhanden.\n{self.port_status.get()}\nBitte COM-Port neu auswählen und Anschlussbedingungen erneut bestätigen. Kein Lese- oder Schreibvorgang gestartet.')
         overwrite=self.overwrite.get()
         if mode=='program':
             if chip=='U4' and i>9 and not messagebox.askyesno('Erweiterte Sender-ID',f'ID {i} nutzt N9-Funkslot {(i-1)%9+1}. Höchstens neun unterschiedliche Slots je Gruppe; IDs mit gleichem Slot können kollidieren. Erweiterte ID noch nicht am realen Hallenempfänger geprüft. Fortsetzen?'):return
