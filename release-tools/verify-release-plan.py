@@ -209,7 +209,57 @@ class Plan:
     stable: dict | None
 
 
-def choose_plan(rows, candidate_tag):
+def selection_identity(row):
+    return {"release_id": row["id"], "tag": row["tag_name"],
+            "asset_sha256": {name: item[2] for name, item in asset_snapshot(row).items()}}
+
+
+def validate_selection_identity(identity):
+    if (not isinstance(identity, dict) or set(identity) != {"release_id", "tag", "asset_sha256"}
+            or type(identity.get("release_id")) is not int or identity["release_id"] <= 0):
+        raise Blocked("Pilot-Auswahl enthält keine exakte Release-ID.")
+    parse_tag(identity.get("tag"))
+    digests = identity.get("asset_sha256")
+    if (not isinstance(digests, dict) or set(digests) != set(ASSET_LIMITS)
+            or any(not isinstance(value, str) or not DIGEST.fullmatch(value) for value in digests.values())):
+        raise Blocked("Pilot-Auswahl enthält keine vier exakten Paketprüfsummen.")
+    return identity
+
+
+def select_active_beta(betas, selection=None, requested_tag=None):
+    if selection is None:
+        if len(betas) > 1:
+            raise Blocked("Mehrere veröffentlichte Betas; zuerst eindeutigen Pilotstand herstellen.")
+        beta = betas[0] if betas else None
+    else:
+        if (not isinstance(selection, dict) or set(selection) != {"format", "candidate", "superseded"}
+                or type(selection.get("format")) is not int or selection["format"] != 1
+                or not isinstance(selection.get("superseded"), list)):
+            raise Blocked("Explizite Pilot-Auswahl ist ungültig.")
+        chosen = validate_selection_identity(selection["candidate"])
+        ignored = [validate_selection_identity(row) for row in selection["superseded"]]
+        identities = [chosen, *ignored]
+        if (len({row["tag"] for row in identities}) != len(identities)
+                or len({row["release_id"] for row in identities}) != len(identities)):
+            raise Blocked("Pilot-Auswahl enthält doppelte Tags oder IDs.")
+        if any(release_order(row["tag"]) >= release_order(chosen["tag"]) for row in ignored):
+            raise Blocked("Nur eindeutig ältere Betas dürfen als abgelöst markiert werden.")
+        by_tag = {row["tag_name"]: row for row in betas}
+        if set(by_tag) != {row["tag"] for row in identities}:
+            raise Blocked("Veröffentlichte Betas weichen von der expliziten Pilot-Auswahl ab.")
+        for identity in identities:
+            row = by_tag[identity["tag"]]
+            if selection_identity(row) != identity:
+                raise Blocked("Release-ID oder Paketprüfsumme weicht von der Pilot-Auswahl ab.")
+        beta = by_tag[chosen["tag"]]
+    if requested_tag is not None and (beta is None or beta["tag_name"] != requested_tag):
+        raise Blocked("Kein eindeutig aktueller veröffentlichter Beta-Tag.")
+    if beta and beta.get("immutable") is not True:
+        raise Blocked("Die veröffentlichte Beta ist nicht unveränderlich.")
+    return beta
+
+
+def choose_plan(rows, candidate_tag, selection=None):
     releases = release_list(rows)
     candidate = releases.get(candidate_tag)
     if not candidate or not candidate["draft"]:
@@ -218,9 +268,7 @@ def choose_plan(rows, candidate_tag):
                  default=None, key=lambda r: release_order(r["tag_name"]))
     betas = [r for r in releases.values() if not r["draft"] and r["prerelease"]
              and (stable is None or release_order(r["tag_name"]) > release_order(stable["tag_name"]))]
-    if len(betas) > 1:
-        raise Blocked("Mehrere veröffentlichte Betas; zuerst eindeutigen Pilotstand herstellen.")
-    beta = betas[0] if betas else None
+    beta = select_active_beta(betas, selection)
     current = [r for r in (beta, stable) if r]
     if any(release_order(candidate_tag) <= release_order(r["tag_name"]) for r in current):
         raise Blocked("Kandidat ist nicht neuer als die veröffentlichten Kanäle.")
@@ -231,7 +279,7 @@ def choose_plan(rows, candidate_tag):
     return Plan(candidate, beta, stable)
 
 
-def choose_public_pilot(rows, beta_tag):
+def choose_public_pilot(rows, beta_tag, selection=None):
     """Only public published objects: old versions below Stable are history."""
     parse_tag(beta_tag)
     releases = release_list(rows)
@@ -239,15 +287,11 @@ def choose_public_pilot(rows, beta_tag):
                  default=None, key=lambda r: release_order(r["tag_name"]))
     betas = [r for r in releases.values() if not r["draft"] and r["prerelease"]
              and (stable is None or release_order(r["tag_name"]) > release_order(stable["tag_name"]))]
-    if len(betas) != 1 or betas[0]["tag_name"] != beta_tag:
-        raise Blocked("Kein eindeutig aktueller veröffentlichter Beta-Tag.")
-    beta=betas[0]
-    if beta.get("immutable") is not True:
-        raise Blocked("Die aktuelle Beta ist noch veränderbar; keine Freigabe.")
+    beta = select_active_beta(betas, selection, requested_tag=beta_tag)
     return beta, stable
 
-def public_snapshot(gh, tag):
-    beta, stable = choose_public_pilot(gh.releases(), tag)
+def public_snapshot(gh, tag, selection=None):
+    beta, stable = choose_public_pilot(gh.releases(), tag, selection)
     if snapshot(gh.release(beta["id"])) != snapshot(beta):
         raise Blocked("Beta änderte sich während der Prüfung.")
     return beta, stable
@@ -256,9 +300,13 @@ def perform_public(gh,args,working,now):
     # The least-privilege GitHub Actions token cannot list private drafts or
     # read repository administration settings. Check the immutable RELEASE
     # itself. A separate local admin preflight checks the next draft and setting.
-    beta,stable=public_snapshot(gh,args.candidate)
     initial_holds=read_limited(args.holds,65536)
-    no_objections(json_object(initial_holds),[beta["tag_name"]])
+    holds = json_object(initial_holds)
+    selection = holds.get("pilot_selection")
+    if "pilot_selection" in holds and selection is None:
+        raise Blocked("Explizite Pilot-Auswahl ist ungültig.")
+    beta,stable=public_snapshot(gh,args.candidate,selection)
+    no_objections(holds,[beta["tag_name"]])
     if not all((args.pilot_id,args.pilot_key,args.evidence,args.evidence_signature)):
         raise Blocked("Signierter Pilotnachweis fehlt.")
     artifacts=verify_release(gh,beta,working,args.openssl,args.release_key)
@@ -267,7 +315,7 @@ def perform_public(gh,args,working,now):
     signature.write_bytes(read_limited(args.evidence_signature,64))
     verify_signature(args.openssl,args.pilot_key,proof,signature)
     validate_evidence(json_object(proof.read_bytes()),repo=args.repo,pilot=args.pilot_id,beta=beta,assets=artifacts,now=now)
-    after,after_stable=public_snapshot(gh,args.candidate)
+    after,after_stable=public_snapshot(gh,args.candidate,selection)
     if (snapshot(after)!=snapshot(beta) or
         ((after_stable["id"],after_stable["tag_name"]) if after_stable else None)!=
         ((stable["id"],stable["tag_name"]) if stable else None)):
@@ -365,10 +413,14 @@ def compare_plan(before, after):
 
 def perform(gh, args, working, now):
     parse_tag(args.candidate)
-    plan = choose_plan(gh.releases(), args.candidate)
-    tags = [r["tag_name"] for r in (plan.candidate, plan.beta) if r]
     initial_holds = read_limited(args.holds, 65536)
-    no_objections(json_object(initial_holds), tags)
+    holds = json_object(initial_holds)
+    selection = holds.get("pilot_selection")
+    if "pilot_selection" in holds and selection is None:
+        raise Blocked("Explizite Pilot-Auswahl ist ungültig.")
+    plan = choose_plan(gh.releases(), args.candidate, selection)
+    tags = [r["tag_name"] for r in (plan.candidate, plan.beta) if r]
+    no_objections(holds, tags)
     if not gh.immutable_enabled():
         raise Blocked("Unveränderliche Veröffentlichungen sind für dieses Repository nicht aktiviert.")
     candidate_dir = working / "candidate"
@@ -389,7 +441,7 @@ def perform(gh, args, working, now):
         verify_signature(args.openssl, args.pilot_key, verified_evidence, verified_signature)
         validate_evidence(json_object(verified_evidence.read_bytes()), repo=args.repo, pilot=args.pilot_id,
                           beta=plan.beta, assets=old_assets, now=now)
-    compare_plan(plan, choose_plan(gh.releases(), args.candidate))
+    compare_plan(plan, choose_plan(gh.releases(), args.candidate, selection))
     if not gh.immutable_enabled():
         raise Blocked("Unveränderliche Veröffentlichungen wurden während der Prüfung deaktiviert.")
     final_holds = read_limited(args.holds, 65536)
